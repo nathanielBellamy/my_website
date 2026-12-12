@@ -303,7 +303,7 @@ func (mc *MarketingController) SitemapHandler(w http.ResponseWriter, r *http.Req
 	var urls []URL
 
 	// Static Pages
-	pages := []string{"", "work", "about", "groovejr", "blog", "privacy-policy", "old-site-preview"}
+	pages := []string{"", "work", "about", "gofpsynth", "groovejr", "blog", "privacy-policy", "old-site-preview"}
 	for _, page := range pages {
 		urlStr := baseUrl
 		if page != "" {

@@ -1,0 +1,82 @@
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Garden of Forking Paths Synths</p>
+    <h1>GoFPSynth</h1>
+    <p class="lead">Two synthesizers, a drum machine and a MIDI arpeggiator. I built all four on a portable C core that runs in desktop VST3 plug-ins and on dedicated hardware.</p>
+    <div class="actions">
+      <a class="action primary" [href]="repository + '/releases/latest'">Download suite ↗</a>
+      <a class="action" [href]="repository">View source ↗</a>
+    </div>
+  </header>
+
+  <nav aria-label="GoFPSynth sections">
+    @for (item of instruments; track item.id) {
+      <a routerLink="/gofpsynth" [fragment]="item.id">{{ item.name }}</a>
+    }
+    <a routerLink="/gofpsynth" fragment="hardware">Hardware</a>
+  </nav>
+
+  @for (item of instruments; track item.id; let i = $index) {
+    <article [id]="item.id" [attr.aria-labelledby]="item.id + '-title'">
+      <div class="description">
+        <p class="eyebrow">0{{ i + 1 }} / {{ item.type }}</p>
+        <h2 [id]="item.id + '-title'">{{ item.name }}</h2>
+        <p>{{ item.description }}</p>
+        <p>{{ item.details }}</p>
+        <figure>
+          <figcaption>{{ item.demo }}</figcaption>
+          <audio controls preload="none" #sample [attr.aria-label]="item.name + ' audio sample'"
+                 [src]="mediaPath + item.id + '.mp3'" (play)="playSample(sample)"></audio>
+          @if (sample.error) {
+            <a class="text-link" [href]="sample.src">Open sample as MP3 ↗</a>
+          }
+        </figure>
+      </div>
+      <div class="editor">
+        <a [href]="mediaPath + item.id + '.webp'" target="_blank" rel="noopener" [attr.aria-label]="'Enlarge ' + item.name + ' screenshot'">
+          <img loading="lazy" [src]="mediaPath + item.id + (animation() === item.id ? '.gif' : '.webp')" [alt]="item.alt">
+        </a>
+        <div class="caption">
+          <button (click)="toggleAnimation(item.id)" [attr.aria-pressed]="animation() === item.id">
+            @if (animation() === item.id) {
+              <span aria-hidden="true">■</span> Stop GIF
+            } @else {
+              <span aria-hidden="true">▶</span> Play GIF
+            }
+          </button>
+          <a [href]="mediaPath + item.id + '.webp'" target="_blank" rel="noopener">Full image ↗</a>
+        </div>
+      </div>
+    </article>
+  }
+
+  <section id="hardware">
+    <p class="eyebrow">Hardware</p>
+    <h2>From plug-in to pocket synth</h2>
+    <div class="boards">
+      <figure>
+        <img loading="lazy" [src]="mediaPath + 'workbench.webp'" alt="My desk with a development board, MIDI keyboards and laptop">
+        <figcaption>
+          <h3>STM32</h3>
+          Fuzz Buck and Midi Ranger run on a NUCLEO-H753ZI board. A patch saved in the desktop plug-in can travel over MIDI to the board.
+        </figcaption>
+      </figure>
+      <figure>
+        <img loading="lazy" [src]="mediaPath + 'fm-1.webp'" alt="M-VAVE FM-1 pocket synth with its screen and touch keyboard">
+        <figcaption>
+          <h3>M-VAVE FM-1</h3>
+          My unofficial Midi Ranger firmware turns the FM-1 into a seven-voice ensemble with an 808-style drum machine.
+          <a class="text-link" [href]="repository + '/blob/HEAD/midi-ranger/docs/fm1-install.md'">FM-1 guide ↗</a>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="workstation">
+      <div>
+        <h3>FPGA workstation</h3>
+        <p>I’m also experimenting with running the sound engines in parallel on an FPGA. This short mix comes from a simulation of the workstation, including its shared effects and master bus.</p>
+      </div>
+      <audio controls preload="none" #mix aria-label="FPGA workstation simulation"
+             [src]="mediaPath + 'workstation.mp3'" (play)="playSample(mix)"></audio>
+    </div>
+  </section>
+</div>

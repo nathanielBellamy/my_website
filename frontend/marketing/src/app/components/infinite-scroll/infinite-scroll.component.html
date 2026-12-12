@@ -1,4 +1,4 @@
-<div class="infinite-scroll-container flex flex-col items-stretch w-full space-y-8 max-h-[66vh] overflow-y-auto">
+<div class="infinite-scroll-container flex flex-col items-stretch w-full gap-5">
   @for (item of items(); track $index) {
     <div class="w-full">
       <ng-container
@@ -10,29 +10,14 @@
 
   <div #sentinel class="h-4 w-full"></div>
 
-  <!-- @if (error()) {
-    <div
-      class="error-indicator flex justify-center items-center gap-3 py-4"
-      role="alert"
-      aria-label="Error loading content"
-    >
-      <p>Error: {{ error() }}</p>
+  @if (loading()) {
+    <div class="loading-indicator" role="status">Loading...</div>
+  } @else if (error()) {
+    <div class="text-center" role="alert">
+      <p>Couldn’t load this content.</p>
+      <button class="text-link mt-2" (click)="scrolled.emit()">Try again</button>
     </div>
-  } @else  -->
-  @if (loading() || error()) {
-    <div
-      class="loading-indicator flex justify-center items-center gap-3 py-4"
-      role="status"
-      aria-label="Loading content"
-    >
-      <div class="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-current"></div>
-      <p>Loading...</p>
-    </div>
-  }
-
-  @if (allLoaded()) {
-    <div class="all-loaded-indicator">
-      <p>All items loaded.</p>
-    </div>
+  } @else if (allLoaded() && !items().length) {
+    <p class="text-center">No entries to show.</p>
   }
 </div>

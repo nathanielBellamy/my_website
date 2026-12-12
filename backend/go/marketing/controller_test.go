@@ -426,6 +426,9 @@ func TestSitemapHandler(t *testing.T) {
 	if !strings.Contains(body, "<loc>https://nateschieber.dev/blog/post2</loc>") {
 		t.Errorf("sitemap missing post-2 loc")
 	}
+	if !strings.Contains(body, "<loc>https://nateschieber.dev/gofpsynth</loc>") {
+		t.Errorf("sitemap missing GoFPSynth")
+	}
 	if !strings.Contains(body, "<loc>https://nateschieber.dev/about</loc>") {
 		t.Errorf("sitemap missing static page loc")
 	}

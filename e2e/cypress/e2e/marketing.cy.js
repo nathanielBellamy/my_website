@@ -10,6 +10,19 @@ describe('Marketing App', () => {
     cy.get('[data-testid="hero-heading"]').contains('Schieber')
   })
 
+  it('opens a GoFPSynth instrument with an optional animation and audio sample', () => {
+    cy.get('a[href="/gofpsynth#formula-drum"]').click()
+    cy.location('hash').should('equal', '#formula-drum')
+    cy.get('#formula-drum').within(() => {
+      cy.get('h2').should('be.visible').and('contain', 'Formula Drum')
+      cy.get('audio').should('have.attr', 'src').and('include', 'formula-drum.mp3')
+      cy.contains('button', 'Play GIF').click()
+      cy.get('img').should('have.attr', 'src').and('include', 'formula-drum.gif')
+      cy.contains('button', 'Stop GIF').click()
+      cy.get('img').should('have.attr', 'src').and('include', 'formula-drum.webp')
+    })
+  })
+
   it('should navigate to and display the About page', () => {
     cy.get('[data-testid="nav-about"]').click()
     // Scroll into view since it's a single page layout
@@ -37,7 +50,7 @@ describe('Marketing App', () => {
     cy.get('[data-testid="blog-header"]').should('be.visible').contains('Blog')
     
     // Wait for tags to appear
-    cy.get('[data-testid="filter-by-tags-heading"').scrollIntoView()
+    cy.get('[data-testid="filter-by-tags-heading"]').scrollIntoView()
     cy.contains('Filter by Tags').should('exist')
     
     // Find any tag button and click it (since seed data might vary)
@@ -46,11 +59,11 @@ describe('Marketing App', () => {
     
     // Initial click to select. Use force to bypass any clipping from the sticky scrollable aside
     cy.get('@firstTag').click({ force: true })
-    cy.get('@firstTag').should('have.class', 'bg-vibrant-orange')
+    cy.get('@firstTag').should('have.attr', 'aria-pressed', 'true')
     
     // Click again to deselect
     cy.get('@firstTag').click({ force: true })
-    cy.get('@firstTag').should('not.have.class', 'bg-vibrant-orange')
+    cy.get('@firstTag').should('have.attr', 'aria-pressed', 'false')
   })
 
   it('should have functional social links', () => {

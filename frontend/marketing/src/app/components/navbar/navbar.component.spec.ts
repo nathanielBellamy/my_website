@@ -10,6 +10,7 @@ describe('NavbarComponent', () => {
   it('should render the navigation links', async () => {
     await render(NavbarComponent);
     screen.getByTestId('nav-home');
+    screen.getByTestId('nav-gofpsynth');
     screen.getByTestId('nav-about');
     screen.getByTestId('nav-groovejr');
     screen.getByTestId('nav-blog');
@@ -37,6 +38,7 @@ describe('NavbarComponent', () => {
     
     // Check for mobile links
     screen.getByTestId('mobile-nav-home');
+    screen.getByTestId('mobile-nav-gofpsynth');
     screen.getByTestId('mobile-nav-about');
     screen.getByTestId('mobile-nav-groovejr');
     screen.getByTestId('mobile-nav-blog');

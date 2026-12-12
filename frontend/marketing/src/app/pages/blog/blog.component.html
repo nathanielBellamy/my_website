@@ -9,7 +9,7 @@
       class="font-heading text-3xl md:text-5xl font-bold text-heading-text mb-4">
       Blog
     </h1>
-    <div class="h-1 w-12 bg-vibrant-orange mx-auto rounded-full"></div>
+    <div class="h-1 w-12 bg-primary-accent mx-auto rounded-full"></div>
   </div>
 
   <div
@@ -31,8 +31,8 @@
         ></app-infinite-scroll>
       </div>
       <!-- Left Sidebar / Filter Panel -->
-      <aside class="px-[16px] w-full md:pt-[1rem] md:w-80 flex-shrink-0 order-1 md:order-2" appScrollFadeIn [delay]="200">
-        <div class="lg:sticky lg:top-[1rem] bg-card border border-white/10 rounded-xl p-6 shadow-sm lg:max-h-[calc(100vh-10rem)] overflow-y-auto">
+      <aside class="w-full md:w-80 flex-shrink-0 order-1 md:order-2" appScrollFadeIn [delay]="200">
+        <div class="lg:sticky lg:top-[6rem] bg-card border border-white/10 rounded-xl p-6 shadow-sm lg:max-h-[calc(100vh-10rem)] overflow-y-auto">
           <h3
             data-testid="filter-by-tags-heading"
             class="text-xl font-heading font-semibold text-heading-text mb-4">
@@ -40,9 +40,9 @@
           </h3>
           
           <input 
-            type="text" 
+            type="search" aria-label="Search tags"
             placeholder="Search tags..." 
-            class="w-full px-4 py-2 mb-4 rounded-lg bg-background border border-white/10 text-body-text focus:outline-none focus:border-vibrant-orange transition-colors"
+            class="w-full px-4 py-2 mb-4 rounded-lg bg-background border border-white/10 text-body-text focus:outline-none focus:border-primary-accent transition-colors"
             (input)="onSearchTags($event)"
           >
           
@@ -50,14 +50,15 @@
             @for (tag of store.availableTags(); track tag.id) {
               <button 
                 (click)="onToggleTag(tag.id)"
+                [attr.aria-pressed]="store.selectedTags().includes(tag.id)"
                 class="px-3 py-1 rounded-full text-sm font-medium transition-all duration-200 border"
-                [class.bg-vibrant-orange]="store.selectedTags().includes(tag.id)"
-                [class.border-vibrant-orange]="store.selectedTags().includes(tag.id)"
-                [class.text-white]="store.selectedTags().includes(tag.id)"
+                [class.bg-primary-accent]="store.selectedTags().includes(tag.id)"
+                [class.border-primary-accent]="store.selectedTags().includes(tag.id)"
+                [class.text-background]="store.selectedTags().includes(tag.id)"
                 [class.bg-background]="!store.selectedTags().includes(tag.id)"
                 [class.border-white/10]="!store.selectedTags().includes(tag.id)"
                 [class.text-body-text]="!store.selectedTags().includes(tag.id)"
-                [class.hover:border-vibrant-orange]="!store.selectedTags().includes(tag.id)"
+                [class.hover:border-primary-accent]="!store.selectedTags().includes(tag.id)"
               >
                 {{ tag.name }}
                 @if (tag.usageCount) {
@@ -75,6 +76,8 @@
         [title]="item.title" 
         [content]="getSnippet(item.content)"
         [tags]="getTags(item.tags)"
+        role="button" tabindex="0"
+        (keydown.enter)="viewPost(item.id)"
         (click)="viewPost(item.id)">
       </app-card>
     </ng-template>
