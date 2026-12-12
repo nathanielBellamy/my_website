@@ -1,1 +1,17 @@
-/* Logs page styles - mostly Tailwind, minimal custom CSS */
+.status { color: var(--muted); text-transform: capitalize; font-size: 14px; }
+.connected { color: var(--mint); }
+input[type=search] { flex: 1 1 240px; }
+.stream { overflow: auto; height: clamp(320px, 54vh, 850px); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: 13px/1.6 ui-monospace, monospace; }
+.entry { display: grid; align-items: start; gap: 12px; grid-template-columns: 50px 100px minmax(0,1fr) auto; text-align: left; width: 100%; padding: 7px; border-radius: 4px; overflow-wrap: anywhere; }
+.entry:hover, .entry[aria-expanded=true] { background: var(--raised); }
+.level { text-transform: uppercase; font-size: 12px; font-weight: 600; }
+time, .count, dt, .level { color: var(--muted); }
+[data-level=info] { color: #8bbcff; }
+[data-level=error], [data-level=fatal] { color: var(--red); }
+[data-level=warn] { color: #ffc780; }
+dl { display: grid; grid-template-columns: minmax(60px, 20%) 1fr; gap: 4px 16px; padding: 12px; overflow-wrap: anywhere; }
+@media (max-width: 660px) {
+  .entry { grid-template-columns: auto 1fr auto; gap: 4px 10px; border-bottom: 1px solid var(--line); }
+  .message { grid-column: 1 / -1; grid-row: 2; }
+  .row { gap: 7px; }
+}

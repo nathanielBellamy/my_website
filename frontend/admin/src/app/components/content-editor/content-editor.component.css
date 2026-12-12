@@ -1,0 +1,14 @@
+.title-fields, .pair { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 100px; }
+.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+label, .preview { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-weight: 550; font-size: 14px; }
+input, textarea { font-weight: 400; }
+textarea, .rendered { height: clamp(260px, 36vh, 500px); padding: 14px; }
+textarea { font-family: ui-monospace, monospace; line-height: 1.6; resize: vertical; }
+.rendered { max-width: none; border: 1px solid var(--line); border-radius: 7px; overflow: auto; overflow-wrap: anywhere; font-weight: 400; }
+.pair + p { margin-top: 10px; }
+.ng-invalid.ng-touched:is(input,textarea) { border-color: var(--red); }
+@media (max-width: 720px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .title-fields { grid-template-columns: minmax(0, 1fr) 74px; }
+  .rendered { height: auto; max-height: 300px; }
+}

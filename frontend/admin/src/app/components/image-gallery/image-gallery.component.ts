@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImageService } from '../../services/image.service';
 import { Image } from '../../models/data-models';
@@ -17,70 +17,87 @@ export class ImageGalleryComponent implements OnInit {
   uploading = signal<boolean>(false);
   selectedFile: File | null = null;
   altText = '';
-  imageWidth = '';
-  imageHeight = '';
+  imageWidth: number | null = null;
+  imageHeight: number | null = null;
+  readonly loading = signal(false);
+  readonly deleting = signal(false);
+  readonly busy = computed(() => this.uploading() || this.loading() || this.deleting());
+  readonly loadFailed = signal(false);
+  readonly error = signal('');
 
   ngOnInit() {
     this.fetchImages();
   }
 
   async fetchImages() {
+    this.loading.set(true);
+    this.loadFailed.set(false);
     try {
       const imgs = await this.imageService.listImages();
-      this.images.set(imgs);
-    } catch (error) {
-      console.error('Error fetching images:', error);
+      this.images.set(imgs ?? []);
+    } catch {
+      this.loadFailed.set(true);
+    } finally {
+      this.loading.set(false);
     }
   }
 
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      this.selectedFile = input.files[0];
-    }
+    this.selectedFile = input.files?.[0] ?? null;
   }
 
-  async uploadImage() {
-    if (!this.selectedFile) return;
-
+  async uploadImage(file: HTMLInputElement) {
+    if (!this.selectedFile || this.busy()) return;
+    this.error.set('');
     this.uploading.set(true);
     try {
       await this.imageService.uploadImage(this.selectedFile, this.altText);
       this.selectedFile = null;
       this.altText = '';
-      // Reset file input if needed (manual reset via data binding or viewchild would be cleaner but this is simple)
+      file.value = '';
       await this.fetchImages();
-    } catch (error) {
-      console.error('Error uploading image:', error);
+    } catch {
+      this.error.set('Upload failed. Check the file and try again.');
     } finally {
       this.uploading.set(false);
     }
   }
 
-  async deleteImage(id: string) {
-    if (!confirm('Are you sure you want to delete this image?')) return;
-
+  async deleteImage(image: Image) {
+    if (this.busy() || !confirm('Delete “' + image.originalName + '”?')) return;
+    this.error.set('');
+    this.deleting.set(true);
     try {
-      await this.imageService.deleteImage(id);
+      await this.imageService.deleteImage(image.id);
       await this.fetchImages();
-    } catch (error) {
-      console.error('Error deleting image:', error);
+    } catch {
+      this.error.set('Couldn’t delete the image. Try again.');
+    } finally {
+      this.deleting.set(false);
     }
   }
 
-  copiedImageId = signal<string>('');
+  readonly copiedImageId = signal('');
+  private copyTimer?: ReturnType<typeof setTimeout>;
 
-  copyMarkdown(image: Image) {
+  async copyMarkdown(image: Image) {
+    this.error.set('');
+    const width = this.imageWidth;
+    const height = this.imageHeight;
+    if ((width != null || height != null) && (!width || !height || width < 1 || height < 1 || !Number.isInteger(width) || !Number.isInteger(height))) {
+      this.error.set('Enter a positive whole number for both width and height, or clear both.');
+      return;
+    }
     const alt = image.altText || image.originalName;
-    const size = (this.imageWidth && this.imageHeight)
-      ? `|${this.imageWidth}x${this.imageHeight}`
-      : '';
-    const markdown = `![${alt}${size}](/v1/api/images/${image.filename})`;
-    navigator.clipboard.writeText(markdown).then(() => {
+    const size = width && height ? '|'+width+'x'+height : '';
+    try {
+      await navigator.clipboard.writeText('![' + alt + size + '](/v1/api/images/' + image.filename + ')');
       this.copiedImageId.set(image.id);
-      setTimeout(() => this.copiedImageId.set(''), 2000);
-    }).catch(err => {
-      console.error('Could not copy text: ', err);
-    });
+      clearTimeout(this.copyTimer);
+      this.copyTimer = setTimeout(() => this.copiedImageId.set(''), 2000);
+    } catch {
+      this.error.set('Couldn’t copy Markdown. Check clipboard permissions and try again.');
+    }
   }
 }

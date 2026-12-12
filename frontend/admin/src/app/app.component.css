@@ -1,0 +1,16 @@
+header { border-bottom: 1px solid var(--line); background: var(--surface); }
+header .wrap { padding-block: 15px; }
+.brand, nav { display: flex; align-items: center; }
+.brand { gap: 10px; }
+h1 { font-size: 20px; }
+nav { gap: 4px; }
+nav a { color: var(--muted); padding: 9px 13px; border-radius: 7px; font-size: 14px; font-weight: 550; }
+nav a:hover { background: var(--raised); color: white; }
+nav a.active { background: #64efd015; color: var(--mint); }
+main { padding-block: clamp(24px, 3vw, 44px) 64px; }
+.menu, .mobile { display: none; }
+@media (max-width: 960px) {
+  .desktop { display: none; }
+  .menu { display: inline-flex; }
+  .mobile { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+}

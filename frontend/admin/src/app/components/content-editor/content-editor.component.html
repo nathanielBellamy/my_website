@@ -1,0 +1,60 @@
+<form class="stack" [formGroup]="form" (ngSubmit)="save()">
+  <div class="bar">
+    <h2>{{ heading() }}</h2>
+    <button class="action" type="button" [attr.aria-expanded]="showGallery()" (click)="showGallery.set(!showGallery())">
+      {{ showGallery() ? 'Hide' : 'Show' }} gallery
+    </button>
+  </div>
+  @if (showGallery()) { <app-image-gallery /> }
+  <div class="panel stack">
+    <div class="title-fields">
+      <label>Title<input data-testid="input-title" formControlName="title" required></label>
+      <label>Order<input data-testid="input-order" type="number" formControlName="order" required></label>
+    </div>
+    @if (getTags()) {
+      <div class="pair">
+        <label>Author<input data-testid="input-author-name" formControlName="author" required></label>
+        <label>Tags (comma-separated)<input data-testid="input-tags" formControlName="tags"></label>
+      </div>
+      <div class="row">
+        <span class="muted">Suggestions</span>
+        <input type="search" data-testid="blog-form-search-tags-input" aria-label="Search suggestions"
+               placeholder="Search tags…" #search (input)="suggestions.search(search.value)">
+        @for (tag of suggestions.results(); track tag.id) {
+          <button class="chip" type="button" (click)="addTag(tag.name)">+ {{ tag.name }}</button>
+        }
+        @if (suggestions.failed()) { <span role="alert">Couldn’t load suggestions. You can still enter tags.</span> }
+      </div>
+    }
+    <div class="pair">
+      <label>Content<textarea formControlName="content" data-testid="input-content" placeholder="Write in Markdown…" required></textarea></label>
+      <div class="preview">
+        <span>Preview</span>
+        <div class="rendered prose prose-invert">
+          @if (form.value.content) {
+            <markdown [data]="form.value.content" [disableSanitizer]="true" />
+          } @else { <p class="muted">Your Markdown preview will appear here.</p> }
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="pair">
+        <label>Activation Time<input type="datetime-local" formControlName="activatedAt" data-testid="input-activatedAt"></label>
+        <label>Deactivation Time<input type="datetime-local" formControlName="deactivatedAt" data-testid="input-deactivatedAt"></label>
+      </div>
+      @if (form.hasError('dateRangeInvalid')) {
+        <p role="alert" class="notice">Deactivation time must be after activation time.</p>
+      } @else {
+        <p class="muted">Times use your local time zone. Leave both blank to keep this entry inactive.</p>
+      }
+    </div>
+    @if (saveError()) { <p class="notice" role="alert">Couldn’t save your changes. Your draft is still here. Try again.</p> }
+    <div class="bar">
+      <span class="muted">{{ getTags() ? 'Title, order, author and content are required.' : 'Title, order and content are required.' }}</span>
+      <div class="row">
+        <button type="button" class="action" data-testid="button-cancel" [disabled]="saving()" (click)="cancel.emit()">Cancel</button>
+        <button type="submit" class="action primary" data-testid="button-save" [disabled]="form.invalid || saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+      </div>
+    </div>
+  </div>
+</form>

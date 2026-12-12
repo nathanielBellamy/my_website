@@ -248,6 +248,7 @@ func SetupBaseRoutes(adminMux, oldSiteMux, marketingMux *http.ServeMux, cookieJa
 
 	// Images
 	adminMux.Handle("POST /v1/api/admin/upload", auth.RequireAdminAuthV2(cookieJar, log, http.HandlerFunc(adminController.UploadImageHandler)))
+	adminMux.Handle("GET /v1/api/images/{filename}", auth.RequireAdminAuthV2(cookieJar, log, http.HandlerFunc(marketingController.ImageServingHandler)))
 	adminMux.Handle("GET /v1/api/admin/images", auth.RequireAdminAuthV2(cookieJar, log, http.HandlerFunc(adminController.ListImagesHandler)))
 	adminMux.Handle("DELETE /v1/api/admin/images/{id}", auth.RequireAdminAuthV2(cookieJar, log, http.HandlerFunc(adminController.DeleteImageHandler)))
 

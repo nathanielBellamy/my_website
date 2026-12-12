@@ -1,0 +1,103 @@
+<div class="stack">
+  <div class="bar">
+    <h2>{{ heading() }}</h2>
+    <div class="row">
+      <app-csv-controls [entity]="section() === 'groovejr' ? 'groove-jr' : section()" (imported)="refresh()"/>
+      <a class="action primary" [routerLink]="['/', section(), 'new']"
+         [attr.data-testid]="section() === 'blog' ? 'create-new-blog-post' : 'create-new-' + section() + '-content'">
+        {{ section() === 'blog' ? 'New post' : 'New content' }}
+      </a>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="bar">
+      <div class="row" role="group" aria-label="Status">
+        @for (option of statuses; track option) {
+          <button class="chip" [attr.aria-pressed]="status() === option" [attr.data-testid]="'status-' + option"
+                  (click)="setStatus(option)">{{ option | titlecase }}</button>
+        }
+      </div>
+      <div class="row" role="group" aria-label="Sort by">
+        <span class="muted">Sort by</span>
+        @for (field of sorts; track field.key) {
+          <button class="sort" [attr.data-testid]="'sort-' + field.key" [attr.aria-pressed]="sort() === field.key"
+                  (click)="setSort(field.key)">
+            {{ field.name }}
+            @if (sort() === field.key) { {{ direction() === 'asc' ? '↑' : '↓' }} }
+          </button>
+        }
+      </div>
+    </div>
+    @if (getTags()) {
+      <div class="filters">
+        <div class="row">
+          <label for="blog-search-tags-input">Filter by tags</label>
+          <input type="search" id="blog-search-tags-input" data-testid="blog-search-tags-input"
+                 placeholder="Search tags…" #query (input)="suggestions.search(query.value)">
+          @if (selected().length) {
+            <button class="link" (click)="selected.set([]); load(1)">Clear filters</button>
+          }
+        </div>
+        <div class="row">
+          @for (tag of tags(); track tag.id) {
+            <button class="chip" (click)="toggleTag(tag)" [attr.aria-pressed]="isSelected(tag.id)">
+              {{ tag.name }} @if (tag.usageCount) { <span>({{ tag.usageCount }})</span> }
+            </button>
+          }
+        </div>
+        @if (suggestions.failed()) { <p role="alert">Couldn’t load tag suggestions.</p> }
+      </div>
+    }
+    @if (deleteError()) { <p role="alert" class="notice">Couldn’t delete the entry. Please try again.</p> }
+    @if (failed()) {
+      <div class="empty" role="alert">Couldn’t load the list. <button class="link" (click)="load()">Retry</button></div>
+    } @else if (loading()) {
+      <p role="status" class="empty">Loading…</p>
+    } @else {
+      <ul>
+        @for (item of items(); track item.id) {
+          <li>
+            <div class="entry">
+              <h3>{{ item.title }}</h3>
+              <p class="excerpt">{{ item.content }}</p>
+              @if (item.author || item.tags?.length) {
+                <p class="muted row">
+                  @if (item.author) { <span>{{ item.author.name }}</span> }
+                  @for (tag of item.tags; track tag.id) { <span>#{{ tag.name }}</span> }
+                </p>
+              }
+              <details>
+                <summary>Details</summary>
+                <p>ID: {{ item.id }}</p>
+                @if (item.createdAt) { <p>Created: {{ item.createdAt | date:'short' }}</p> }
+                @if (item.updatedAt) { <p>Updated: {{ item.updatedAt | date:'short' }}</p> }
+              </details>
+            </div>
+            <dl>
+              <dt>Order</dt><dd>{{ item.order }}</dd>
+              <dt>Activated</dt><dd>{{ item.activatedAt ? (item.activatedAt | date:'short') : 'Inactive' }}</dd>
+              <dt>Deactivated</dt><dd>{{ item.deactivatedAt ? (item.deactivatedAt | date:'short') : '—' }}</dd>
+            </dl>
+            <div class="row">
+              <a class="action" [routerLink]="['/', section(), item.id, 'edit']">Edit</a>
+              <button class="action danger" [attr.data-testid]="'delete-button-' + item.id" [disabled]="deleting()"
+                      (click)="deleteItem(item)">Delete</button>
+            </div>
+          </li>
+        } @empty {
+          <li class="empty">No {{ status() }} entries.</li>
+        }
+      </ul>
+      @if (total()) {
+        <div class="bar pagination">
+          <span class="muted">{{ total() }} {{ total() === 1 ? 'entry' : 'entries' }}</span>
+          <div class="row">
+            <button class="action" (click)="load(page() - 1)" [disabled]="page() === 1">Previous</button>
+            <span>Page {{ page() }} of {{ pages() }}</span>
+            <button class="action" (click)="load(page() + 1)" [disabled]="page() >= pages()">Next</button>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</div>
