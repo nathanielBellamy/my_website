@@ -3,12 +3,12 @@
     <div class="w-full">
       <ng-container
         [ngTemplateOutlet]="itemTemplate()"
-        [ngTemplateOutletContext]="{ $implicit: item }"
+        [ngTemplateOutletContext]="{ $implicit: item, index: $index }"
       ></ng-container>
     </div>
   }
 
-  <div #sentinel class="h-4 w-full"></div>
+  <div #sentinel class="sentinel h-4 w-full"></div>
 
   @if (loading()) {
     <div class="loading-indicator" role="status">Loading...</div>

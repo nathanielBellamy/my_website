@@ -1,0 +1,40 @@
+<article [class]="section()" [attr.data-tone]="index() % 5">
+  <a [routerLink]="link()" [attr.aria-label]="item().title">
+    <div class="art" aria-hidden="true">
+      <div class="cover">
+        @if (preview().image && preview().image !== failedImage()) {
+          <img [src]="preview().image" alt="" loading="lazy" decoding="async" (error)="failedImage.set(preview().image)">
+        } @else {
+          <app-cover-art [scene]="section() === 'about'" [variant]="index() % 5" />
+        }
+      </div>
+    </div>
+    <div class="copy">
+      <div class="meta">
+        @switch (section()) {
+          @case ('groovejr') { Track {{ number() }} }
+          @case ('about') { Chapter {{ number() }} }
+          @case ('blog') {
+            @if (item().createdAt; as date) {
+              <time [attr.datetime]="date">{{ date | date:'MMM d, y' }}</time>
+            }
+          }
+        }
+      </div>
+      <h2 data-testid="card-title">{{ item().title }}</h2>
+      @if (preview().snippet) {
+        <p>{{ preview().snippet }}</p>
+      }
+      @if (item().tags?.length) {
+        <ul aria-label="Tags">
+          @for (tag of item().tags; track tag.id) {
+            <li>#{{ tag.name }}</li>
+          }
+        </ul>
+      }
+      <svg class="arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        <path d="M4 12h16m-7-7 7 7-7 7"/>
+      </svg>
+    </div>
+  </a>
+</article>

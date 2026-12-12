@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/angular';
 import { provideMarkdown } from 'ngx-markdown';
 import { BlogComponent } from './blog.component';
-import { CardComponent } from '../../components/card/card.component';
 import { BlogStore } from './blog.store';
 import { signal, WritableSignal } from '@angular/core';
 import { BlogPost, Tag } from '../../models/blog-post.model';
@@ -35,7 +34,6 @@ describe('BlogComponent', () => {
     toggleTagMock = jest.fn();
 
     await render(BlogComponent, {
-      imports: [CardComponent],
       providers: [
         provideMarkdown(),
         provideRouter([]),

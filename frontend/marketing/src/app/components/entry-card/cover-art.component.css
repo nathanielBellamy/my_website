@@ -1,0 +1,12 @@
+:host {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--ink);
+  background:
+    radial-gradient(circle, #ffffff22 .65px, transparent .9px) center / 14px 14px,
+    radial-gradient(ellipse at 50% 70%, var(--shade), #09121e 110%);
+}
+svg { position: absolute; width: 100%; height: 100%; overflow: visible; }
+.landscape { background: linear-gradient(#091324, var(--shade) 35%, var(--ink) 80%); }
