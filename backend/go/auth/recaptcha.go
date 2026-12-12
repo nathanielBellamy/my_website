@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"time"
 
 	"github.com/nathanielBellamy/my_website/backend/go/env"
@@ -49,25 +50,10 @@ var ValidateRecaptcha = func(r *http.Request, log *zerolog.Logger) bool {
 		return false
 	}
 
-	log.Info().
-		Str("Action", jsonData.Action).
-		Str("Token", jsonData.Token).
-		Str("ip", ip).
-		Msg("Recaptcha Frontend Json")
-
-	projectId := os.Getenv("RECAPTCHA_PROJECT_ID")
-	siteKey := os.Getenv("RECAPTCHA_SITE_KEY")
-
-	log.Info().
-		Str("projectId", projectId).
-		Str("siteKey", siteKey).
-		Str("ip", ip).
-		Msg("Recaptcha Env Vars")
-
 	rData := RecaptchaData{
 		ClientIP:         ip,
-		ProjectID:        projectId,
-		RecaptchaSiteKey: siteKey,
+		ProjectID:        os.Getenv("RECAPTCHA_PROJECT_ID"),
+		RecaptchaSiteKey: os.Getenv("RECAPTCHA_SITE_KEY"),
 		Token:            jsonData.Token,
 		RecaptchaAction:  jsonData.Action,
 	}
@@ -75,31 +61,24 @@ var ValidateRecaptcha = func(r *http.Request, log *zerolog.Logger) bool {
 	return CreateAssessment(rData, log)
 }
 
+// The configuration accepts a project ID or numeric project number.
+var recaptchaProjectID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
 func CreateAssessment(rData RecaptchaData, log *zerolog.Logger) bool {
-	log.Info().
-		Str("clientIP", rData.ClientIP).
-		Str("projectId", rData.ProjectID).
-		Str("siteKey", rData.RecaptchaSiteKey).
-		Str("recaptchaAction", rData.RecaptchaAction).
-		Str("token", rData.Token).
-		Msg("CreateAssessment rData")
+	if !recaptchaProjectID.MatchString(rData.ProjectID) {
+		log.Error().Msg("Invalid reCAPTCHA project ID")
+		return false
+	}
 
 	const gBase = "https://recaptchaenterprise.googleapis.com/v1/projects/"
 	u, err := url.Parse(gBase)
 	if err != nil {
 		return false
 	}
-	u = u.JoinPath(rData.ProjectID, "assessments")
+	u = u.JoinPath(url.PathEscape(rData.ProjectID), "assessments")
 	q := u.Query()
 	q.Set("key", os.Getenv("GOOGLE_API_KEY"))
 	u.RawQuery = q.Encode()
-
-	url := u.String()
-
-	log.Info().
-		Str("ip", rData.ClientIP).
-		Str("url", url).
-		Msg("Recaptcha URL")
 
 	assessmentEvent := AssessmentEvent{
 		Token:          rData.Token,
@@ -107,11 +86,6 @@ func CreateAssessment(rData RecaptchaData, log *zerolog.Logger) bool {
 		ExpectedAction: rData.RecaptchaAction,
 	}
 	assessmentBody := AssessmentBody{Event: assessmentEvent}
-
-	log.Info().
-		Str("ip", rData.ClientIP).
-		Any("assessmentBody", assessmentBody).
-		Msg("CreateAssessment")
 
 	jsonBody, err := json.Marshal(assessmentBody)
 
@@ -125,13 +99,11 @@ func CreateAssessment(rData RecaptchaData, log *zerolog.Logger) bool {
 
 	b := bytes.NewBuffer(jsonBody)
 
-	client := http.Client{}
-	response, err := client.Post(url, `json`, b)
+	client := http.Client{Timeout: 10 * time.Second}
+	response, err := client.Post(u.String(), "application/json", b)
 	if err != nil {
-		log.Error().
-			Err(err).
-			Str("ip", rData.ClientIP).
-			Msg("Recaptcha CreateAssesment Client Resp")
+		// Transport errors can include the full request URL and API key.
+		log.Error().Str("ip", rData.ClientIP).Msg("reCAPTCHA assessment request failed")
 		return false
 	}
 	defer response.Body.Close()
@@ -145,11 +117,6 @@ func CreateAssessment(rData RecaptchaData, log *zerolog.Logger) bool {
 			Msg("Recaptcha Assement Response")
 		return false
 	}
-
-	log.Info().
-		Str("ip", rData.ClientIP).
-		Any("response", assessmentResp).
-		Msg("Recaptcha Assessment Resp")
 
 	return assessmentResp.RiskAnalysis.Score > 0.5 // closer to 1.0 is safer/more likely legit
 }

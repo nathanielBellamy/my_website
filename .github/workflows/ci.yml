@@ -14,7 +14,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.26.x'
           cache-dependency-path: go.sum
 
       - name: Run Go Tests
@@ -119,7 +119,7 @@ jobs:
         ports:
           - 5434:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d mw_db"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -130,7 +130,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.26.x'
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -217,7 +217,7 @@ jobs:
           export ENABLE_AUTH_LOCAL=false
           ./backend-server > backend.log 2>&1 &
           # Wait for backend to be ready
-          timeout 60s bash -c 'until curl -s http://localhost:8080/api/marketing/home; do sleep 2; done' || (echo "Backend failed to start. Logs:" && cat backend.log && exit 1)
+          timeout 60s bash -c 'until curl -fsS -o /dev/null http://localhost:8080/; do sleep 2; done' || (echo "Backend failed to start. Logs:" && cat backend.log && exit 1)
 
       - name: Install E2E dependencies
         run: cd e2e && npm ci

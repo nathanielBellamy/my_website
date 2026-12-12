@@ -1,5 +1,5 @@
 # Stage 1: Combined builder for frontend assets and Go backend
-FROM node:20-slim AS builder
+FROM node:22-slim AS builder
 WORKDIR /app
 
 # Install build dependencies
@@ -13,7 +13,7 @@ RUN cargo install wasm-bindgen-cli --version 0.2.113
 RUN cargo install wasm-pack
 
 # Install Go (Architecture Agnostic)
-COPY --from=golang:1.24 /usr/local/go /usr/local/go
+COPY --from=golang:1.26 /usr/local/go /usr/local/go
 ENV PATH="/usr/local/go/bin:${PATH}"
 
 # Copy version file for old-site build
@@ -24,16 +24,16 @@ COPY package.json package-lock.json ./
 RUN npm install
 
 COPY frontend/auth/admin/package.json frontend/auth/admin/package-lock.json ./auth/admin/
-RUN npm --prefix auth/admin install
+RUN npm --prefix auth/admin ci
 
 COPY frontend/old-site/package.json frontend/old-site/package-lock.json ./old-site/
 RUN npm --prefix old-site install
 
 COPY frontend/admin/package.json frontend/admin/package-lock.json ./admin/
-RUN npm --prefix admin install
+RUN npm --prefix admin ci
 
 COPY frontend/marketing/package.json frontend/marketing/package-lock.json ./marketing/
-RUN npm --prefix marketing install
+RUN npm --prefix marketing ci
 
 # Copy environment variables before building SPAs so set-env scripts can read them
 COPY .env/ ./.env/

@@ -3,17 +3,15 @@ package marketing
 import (
 	"encoding/json"
 	"encoding/xml"
-	"github.com/nathanielBellamy/my_website/backend/go/utils"
 	"html/template"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
-	"os"
-	"path/filepath"
-
 	_ "github.com/lib/pq"
 	"github.com/nathanielBellamy/my_website/backend/go/auth"
+	"github.com/nathanielBellamy/my_website/backend/go/utils"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 )
@@ -420,16 +418,13 @@ func (mc *MarketingController) ImageServingHandler(w http.ResponseWriter, r *htt
 	filename := r.PathValue("filename")
 
 	// Sanitize filename to prevent directory traversal
-	if strings.Contains(filename, "..") || strings.Contains(filename, "/") || strings.Contains(filename, "\\") {
+	if filename == "" || filename == "." || strings.Contains(filename, "..") || strings.Contains(filename, "/") || strings.Contains(filename, "\\") {
 		http.Error(w, "Invalid filename", http.StatusBadRequest)
 		return
 	}
 
-	uploadDir := "uploads/images"
-	filePath := filepath.Join(uploadDir, filepath.Clean(filename))
-
-	// Use os.Root to scope file access under uploadDir
-	root, err := os.OpenRoot(uploadDir)
+	// Keep the file rooted in the upload directory through the entire response.
+	root, err := os.OpenRoot("uploads/images")
 	if err != nil {
 		log.Ctx(r.Context()).Error().Err(err).Msg("Error opening upload root directory")
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -437,8 +432,15 @@ func (mc *MarketingController) ImageServingHandler(w http.ResponseWriter, r *htt
 	}
 	defer root.Close()
 
-	// Check if file exists
-	if _, err := root.Stat(filename); err != nil {
+	file, err := root.Open(filename)
+	if err != nil {
+		http.Error(w, "Image not found", http.StatusNotFound)
+		return
+	}
+	defer file.Close()
+
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
 		http.Error(w, "Image not found", http.StatusNotFound)
 		return
 	}
@@ -446,7 +448,7 @@ func (mc *MarketingController) ImageServingHandler(w http.ResponseWriter, r *htt
 	// Set caching headers (1 year)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 
-	http.ServeFile(w, r, filePath)
+	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 }
 
 func GetMarketingFileServerNoAuth(log *zerolog.Logger) http.Handler {

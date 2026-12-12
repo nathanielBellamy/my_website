@@ -41,7 +41,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.26.x'
 
       - name: Run gosec
         run: |
@@ -89,7 +89,7 @@ jobs:
         ports:
           - 5434:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d mw_db"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -99,7 +99,26 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.26.x'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/marketing/package-lock.json
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: 'latest'
+
+      - name: Build the public site
+        working-directory: frontend/marketing
+        run: |
+          npm ci
+          npm run build-localhost
+          test -s ../../build/marketing/browser/index.html
 
       - name: Initialize Database
         run: |
@@ -121,7 +140,7 @@ jobs:
           export DATABASE_URL=postgres://postgres:postgres@localhost:5434/mw_db?sslmode=disable
           export MODE=localhost
           ./backend-server > backend.log 2>&1 &
-          timeout 60s bash -c 'until curl -s http://localhost:8080/api/marketing/home; do sleep 2; done' || (echo "Backend failed to start" && exit 1)
+          timeout 60s bash -c 'until curl -fsS -o /dev/null http://localhost:8080/; do sleep 2; done' || (echo "Homepage did not become available" && exit 1)
 
       - name: Install Squirrel
         run: |

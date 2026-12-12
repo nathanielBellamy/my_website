@@ -465,3 +465,36 @@ func TestRobotsTxtHandler(t *testing.T) {
 		t.Errorf("robots.txt missing Sitemap link")
 	}
 }
+
+func TestImageServingHandler(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("uploads/images/album", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("uploads/images/cover.png", []byte("cover image"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	controller := &MarketingController{}
+	for _, tc := range []struct {
+		name   string
+		status int
+	}{
+		{"cover.png", http.StatusOK},
+		{"missing.png", http.StatusNotFound},
+		{"album", http.StatusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/v1/api/images/"+tc.name, nil)
+			req.SetPathValue("filename", tc.name)
+			rec := httptest.NewRecorder()
+			controller.ImageServingHandler(rec, req)
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+			}
+			if tc.status == http.StatusOK && (rec.Body.String() != "cover image" || rec.Header().Get("Content-Type") != "image/png") {
+				t.Fatal("expected the uploaded PNG with its original content type")
+			}
+		})
+	}
+}
