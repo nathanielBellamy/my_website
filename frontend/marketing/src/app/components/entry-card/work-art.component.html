@@ -1,0 +1,58 @@
+<svg viewBox="-172 -112 344 224" fill="none" stroke="currentColor" stroke-linejoin="round">
+  <path opacity=".22" stroke-dasharray="3 5" d="M0-102V102M-150-75 150 75M-150 75 150-75"/>
+  <path opacity=".6" d="M-145-80h10m-5-5v10M135-80h10m-5-5v10M-145 80h10m-5-5v10M135 80h10m-5-5v10"/>
+  @switch (variant()) {
+    @case (0) {
+      <!-- Exploded layers -->
+      <path stroke-dasharray="3 4" d="M-88-31v74M88-31v74M0 13v74"/>
+      @for (y of [32, 0, -32]; track y) {
+        <g [attr.transform]="'translate(0 ' + y + ')'">
+          <path class="solid" d="M-88 0 0-44 88 0v9L0 53-88 9Z"/>
+          <path class="side" d="M-88 0 0 44v9L-88 9Z"/>
+          <path class="top" d="M-88 0 0-44 88 0 0 44Z"/>
+          <path d="M0 44v9M-72 12l12 6m5 2.5 5 2.5"/>
+        </g>
+      }
+      <path opacity=".65" d="M-44-54 44-10M44-54-44-10M-66-43 22 1M-22-65 66-21M22-65-66-21M66-43-22 1"/>
+    }
+    @case (1) {
+      <!-- Modular cube -->
+      @for (point of ['0 -9','-40 11','40 11','0 31','0 -55','-40 -35','40 -35','0 -15']; track point) {
+        <g [attr.transform]="'translate(' + point + ')'">
+          <path class="solid" d="M-35 0 0-18 35 0v36L0 54-35 36Z"/>
+          <path class="side" d="M-35 0 0 18v36L-35 36Z"/>
+          <path class="top" d="M-35 0 0-18 35 0 0 18Z"/>
+        </g>
+      }
+    }
+    @case (2) {
+      <!-- Coil -->
+      <g transform="rotate(-24)">
+        @for (y of [48,40,32,24,16,8,0,-8,-16,-24,-32,-40,-48]; track y) {
+          <ellipse class="side" [attr.cy]="y" rx="66" ry="31"/>
+        }
+        <ellipse class="solid" cy="-48" rx="30" ry="14"/>
+      </g>
+    }
+    @case (3) {
+      <!-- Audio levels -->
+      @for (h of bars; track $index) {
+        <g [attr.transform]="'translate(' + (($index - 4) * 21) + ' ' + (52 - h - ($index - 4) * 5) + ')'">
+          <path class="solid" [attr.d]="'M-9 0H9v' + h + 'l-9 5-9-5Z'"/>
+          <path class="side" [attr.d]="'M-9 0 0 5v' + h + 'l-9-5Z'"/>
+          <path class="top" d="M-9 0 0-5 9 0 0 5Z"/>
+        </g>
+      }
+    }
+    @default {
+      <!-- Nested frames -->
+      @for (x of [-72,-56,-40,-24,-8,8,24,40,56,72]; track x) {
+        <g [attr.transform]="'translate(' + x + ' ' + (-x / 2) + ')'">
+          <path class="solid" fill-rule="evenodd" d="M-35-52 35-17v69L-35 17ZM-25-36 25-11v47L-25 11Z"/>
+          <path class="top" d="M-35-52-28-56 42-21 35-17Z"/>
+          <path class="side" d="M35-17 42-21v69l-7 4Z"/>
+        </g>
+      }
+    }
+  }
+</svg>

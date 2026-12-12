@@ -5,18 +5,19 @@ import { marked } from 'marked';
 import { BlogPost } from '../../models/blog-post.model';
 import { encodeId } from '../../utils/id-encoder';
 import { getSnippet } from '../../utils/snippet';
+import { WorkArtComponent } from './work-art.component';
 import { CoverArtComponent } from './cover-art.component';
 
 type Entry = Pick<BlogPost, 'id' | 'title' | 'content'> & Partial<Pick<BlogPost, 'tags' | 'createdAt'>>;
 
 @Component({
   selector: 'app-entry-card',
-  imports: [DatePipe, RouterLink, CoverArtComponent],
+  imports: [DatePipe, RouterLink, CoverArtComponent, WorkArtComponent],
   templateUrl: './entry-card.component.html',
   styleUrl: './entry-card.component.css',
 })
 export class EntryCardComponent {
-  readonly section = input.required<'about' | 'blog' | 'groovejr'>();
+  readonly section = input.required<'about' | 'blog' | 'groovejr' | 'work'>();
   readonly item = input.required<Entry>();
   readonly index = input.required<number>();
   readonly link = computed(() => ['/' + this.section(), encodeId(this.item().id)]);

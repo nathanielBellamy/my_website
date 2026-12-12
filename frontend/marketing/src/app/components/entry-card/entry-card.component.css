@@ -71,11 +71,18 @@ ul { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 14px; font-size:
   transition: transform .55s ease;
 }
 .groovejr a:is(:hover, :focus-visible) .art::before { transform: translateX(9%) rotate(55deg); }
+.work a { flex-direction: row-reverse; }
+.work .art { width: 40%; min-height: 224px; }
+.work .copy { padding: 32px 40px; }
+.work .meta { font-size: 13px; letter-spacing: .1em; margin-bottom: 16px; }
+.work .meta::before { display: none; }
+.work .arrow { top: 30px; right: 36px; }
 @media (max-width: 680px) {
-  .blog a, .groovejr a { flex-direction: column; padding: 0; }
+  .blog a, .groovejr a, .work a { flex-direction: column; padding: 0; }
   .blog .art { width: 100%; min-height: 0; height: 150px; }
-  .copy { width: 100%; padding: 21px; }
-  .arrow { right: 22px; top: 18px; }
+  .work .art { width: 100%; min-height: 0; height: clamp(165px, 48vw, 225px); }
+  .copy, .work .copy { width: 100%; padding: 21px; }
+  .arrow, .work .arrow { right: 22px; top: 18px; }
   .groovejr .art { width: 200px; margin-top: 24px; }
   .about .art { aspect-ratio: 2.5; }
 }
