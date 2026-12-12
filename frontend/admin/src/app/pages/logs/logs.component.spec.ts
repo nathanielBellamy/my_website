@@ -343,4 +343,16 @@ describe('LogsComponent', () => {
     // Default is 1h (not All), so "(filtered)" should appear
     expect(screen.getByText('(filtered)')).toBeInTheDocument();
   });
+
+  it('reloads the selected day without filtering it to the last hour', async () => {
+    await render(LogsComponent, {
+      providers: [{ provide: LogsService, useValue: mockLogsService }],
+    });
+    await fireEvent.click(screen.getByTestId('logs-history-btn'));
+    await fireEvent.input(screen.getByTestId('logs-date-picker'), { target: { value: '2024-01-01' } });
+    expect(mockLogsService.getLogHistory).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2024-01-01', page: 1 })
+    );
+    expect(screen.getByTestId('logs-time-range-all')).toHaveAttribute('aria-pressed', 'true');
+  });
 });

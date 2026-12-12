@@ -1,3 +1,4 @@
+import { EditorState } from '../../../components/content-editor/editor-state';
 import { Component, inject } from '@angular/core';
 import { WorkService } from '../../../services/work.service';
 import { Router } from '@angular/router';
@@ -13,15 +14,11 @@ import { WorkFormComponent } from '../../../components/work-form/work-form.compo
 })
 export class CreateWorkContentComponent {
   private readonly workService = inject(WorkService);
+  readonly state = new EditorState();
   private readonly router = inject(Router);
 
-  async createContent(content: WorkContent) {
-    try {
-      await this.workService.createWorkContent(content);
-      this.router.navigate(['/work']);
-    } catch (error) {
-      console.error('Error creating work content:', error);
-    }
+  createContent(content: WorkContent) {
+    return this.state.save(() => this.workService.createWorkContent(content), () => this.goBack());
   }
 
   goBack() {

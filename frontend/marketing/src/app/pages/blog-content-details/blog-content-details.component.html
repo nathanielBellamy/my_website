@@ -8,7 +8,9 @@
     </a>
   </div>
 
-  @if (loading() || error()) {
+  @if (error()) {
+    <p role="alert">This page couldn’t load. Please try again later.</p>
+  } @else if (loading()) {
     <div
       class="flex justify-center items-center h-64"
       role="status"

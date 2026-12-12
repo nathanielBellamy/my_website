@@ -13,45 +13,25 @@ export interface Tag {
   usageCount?: number;
 }
 
-export interface BlogPost {
+export interface ContentEntry {
   id: string;
   title: string;
   content: string;
+  order: number;
+  activatedAt?: string | null;
+  deactivatedAt?: string | null;
+}
+
+export interface BlogPost extends ContentEntry {
   author: Author | null; // Use null for optional relationships
   tags: Tag[];
   createdAt: string; // ISO 8601 string
   updatedAt: string; // ISO 8601 string
-  activatedAt?: string | null;
-  deactivatedAt?: string | null;
-  order: number;
 }
 
-export interface WorkContent {
-  id: string;
-  title: string;
-  content: string;
-  activatedAt?: string | null;
-  deactivatedAt?: string | null;
-  order: number;
-}
-
-export interface GrooveJrContent {
-  id: string;
-  title: string;
-  content: string;
-  activatedAt?: string | null;
-  deactivatedAt?: string | null;
-  order: number;
-}
-
-export interface AboutContent {
-  id: string;
-  title: string;
-  content: string;
-  activatedAt?: string | null;
-  deactivatedAt?: string | null;
-  order: number;
-}
+export type WorkContent = ContentEntry;
+export type GrooveJrContent = ContentEntry;
+export type AboutContent = ContentEntry;
 
 export interface Image {
   id: string;

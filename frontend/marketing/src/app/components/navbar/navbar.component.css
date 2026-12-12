@@ -1,0 +1,42 @@
+:host {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgb(10 13 17 / 94%);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+}
+nav, .brand, .links, .social { display: flex; align-items: center; }
+nav { justify-content: space-between; height: 76px; }
+.brand { gap: 10px; font-size: 23px; letter-spacing: -.055em; font-weight: 700; color: white; }
+.links { gap: clamp(22px, 2.6vw, 42px); height: 100%; }
+.links a { display: grid; align-items: center; height: 100%; position: relative; }
+.links .active::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+}
+.active { color: var(--color-primary-accent); }
+.social { gap: 12px; }
+.social a, button { padding: 6px; }
+.social button, .mobile { display: none; }
+@media (max-width: 850px) {
+  nav { height: 64px; }
+  .links { display: none; }
+  .social button { display: block; }
+  .social { gap: 6px; }
+  .mobile {
+    display: grid;
+    position: absolute;
+    inset: 100% 0 auto;
+    background: var(--color-card);
+    border-block: 1px solid var(--line);
+    box-shadow: 0 30px 40px #0005;
+    padding: 12px 6%;
+    max-height: calc(100dvh - 64px);
+    overflow: auto;
+  }
+  .mobile a { padding-block: 12px; }
+}

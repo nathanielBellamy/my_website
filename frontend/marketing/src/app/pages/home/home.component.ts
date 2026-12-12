@@ -1,14 +1,41 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnDestroy, signal, ViewChild, ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ScrollFadeInDirective } from '../../directives/scroll-fade-in.directive';
-import { PageComponent } from '../../components/page/page.component';
+import { instruments, mediaPath } from '../gofpsynth/instruments';
+import { WaveComponent } from './wave.component';
 
 @Component({
   selector: 'app-home',
-  standalone: true,
-  imports: [CommonModule, RouterLink, ScrollFadeInDirective, PageComponent],
+  imports: [RouterLink, WaveComponent],
   templateUrl: './home.component.html',
+  styleUrl: './home.component.css',
 })
-export class HomeComponent {
+export class HomeComponent implements OnDestroy {
+  readonly instruments = instruments;
+  readonly mediaPath = mediaPath;
+  readonly playing = signal('');
+  readonly failed = signal('');
+  @ViewChild('preview') private preview!: ElementRef<HTMLAudioElement>;
+
+  async toggleSample(id: string) {
+    const audio = this.preview.nativeElement;
+    if (this.playing() === id) {
+      audio.pause();
+      this.playing.set('');
+      return;
+    }
+    this.failed.set('');
+    this.playing.set(id);
+    audio.src = mediaPath + id + '.mp3';
+    try {
+      await audio.play();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      this.failed.set(id);
+      this.playing.set('');
+    }
+  }
+
+  ngOnDestroy() {
+    if (this.playing()) this.preview.nativeElement.pause();
+  }
 }

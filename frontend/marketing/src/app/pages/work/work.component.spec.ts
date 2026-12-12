@@ -1,7 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/angular';
-import { provideMarkdown } from 'ngx-markdown';
+import { fireEvent, render, screen, waitFor } from '@testing-library/angular';
 import { WorkComponent } from './work.component';
-import { CardComponent } from '../../components/card/card.component';
 import { WorkStore } from './work.store';
 import { signal, WritableSignal } from '@angular/core';
 import { WorkContent } from '../../models/work.model';
@@ -27,9 +25,7 @@ describe('WorkComponent', () => {
     loadMoreMock = jest.fn();
 
     await render(WorkComponent, {
-      imports: [CardComponent],
       providers: [
-        provideMarkdown(),
         provideRouter([]),
         {
           provide: WorkStore,
@@ -59,6 +55,26 @@ describe('WorkComponent', () => {
     });
   });
 
+  it('links to each Work entry and numbers cards across pages', async () => {
+    contentSignal.set(mockWorkContent);
+    await screen.findByText('02');
+    contentSignal.set([...mockWorkContent, {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      title: 'Next project',
+      content: '## Preview\n\n![Editor|400x200](/v1/api/images/editor.jpg)\n\nAn audio tool.',
+      order: 3,
+    }]);
+
+    const link = await screen.findByRole('link', { name: 'Next project' });
+    expect(link.getAttribute('href')).toBe('/work/550e8400e29b41d4a716446655440000');
+    expect(link.textContent).toContain('03');
+    expect(link.textContent).toContain('An audio tool.');
+    const image = link.querySelector('img')!;
+    expect(image.getAttribute('src')).toBe('/v1/api/images/editor.jpg');
+    fireEvent.error(image);
+    expect(link.querySelector('app-work-art')).toBeTruthy();
+  });
+
   it('should show loading indicator when loading', async () => {
     loadingSignal.set(true);
     await waitFor(() => {
@@ -66,10 +82,11 @@ describe('WorkComponent', () => {
     });
   });
 
-  it.skip('should show error message on error', async () => {
+  it('should show error message on error', async () => {
     errorSignal.set('Test Error');
     await waitFor(() => {
-      screen.getByText('Error: Test Error');
+      screen.getByRole('alert');
+      screen.getByRole('button', { name: 'Try again' });
     });
   });
 });

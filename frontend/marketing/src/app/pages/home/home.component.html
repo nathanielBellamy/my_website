@@ -1,43 +1,66 @@
-<app-page id="home-page" >
-  <span page-header></span>
-  <div
-      page-body
-      class="
-        size-full
-        max-w-4xl mx-auto z-10 text-center text-balance 
-        flex flex-col items-strech justify-between gap-4
-        ">
-      
-    <div class="flex flex-col items-stretch">
-      <h1 
-        appScrollFadeIn
-        [delay]="200"
-        data-testid="hero-heading"
-        class="font-heading text-5xl md:text-8xl font-bold tracking-tight text-white px-4">
-        <span class="bg-gradient-to-r from-white via-white to-primary-accent/50 text-transparent bg-clip-text pr-2">Nate</span>
-        <span class="bg-gradient-to-r from-primary-accent/50 via-white to-white text-transparent bg-clip-text">Schieber</span>
-      </h1>
-      <div 
-        appScrollFadeIn
-        [delay]="300"
-        class="h-2 w-24 bg-gradient-to-r from-primary-accent via-vibrant-orange to-secondary-accent mx-auto mt-6 rounded-full"></div>
-      <div 
-        appScrollFadeIn
-        [delay]="500"
-        class="px-8 mt-12 flex flex-row items-center justify-center gap-6">
-        <a
-          href="mailto:nate@nateschieber.dev"
-          class="inline-block font-sans text-lg font-semibold text-white bg-gradient-to-r from-primary-accent to-secondary-accent py-1 md:py-4 px-4 md:px-10 rounded-xl shadow-xl shadow-primary-accent/20 hover:scale-105 transition-all duration-300"
-        >
-          Get In Touch
+<section class="hero" id="home-page" aria-labelledby="name">
+  <div class="wrap">
+    <div class="intro">
+      <p class="eyebrow">Software Engineer</p>
+      <h1 id="name" data-testid="hero-heading">Nate Schieber<span>.</span></h1>
+      <p class="summary">I build stuff.</p>
+      <div class="actions">
+        <a class="action primary" routerLink="/work">
+          Explore work
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 12h17m-7-7 7 7-7 7"/>
+          </svg>
         </a>
-        <a
-          routerLink="/work"
-          class="inline-block font-sans text-lg font-semibold text-body-text border border-white/10 py-1 md:py-4 px-4 md:px-10 rounded-xl hover:bg-white/5 hover:scale-105 transition-all duration-300"
-        >
-          Explore Work
+        <a class="action" href="mailto:nate@nateschieber.dev">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="m3 6 9 7 9-7"/>
+          </svg>
+          Get in touch
         </a>
       </div>
     </div>
+    <app-wave [class.playing]="playing()" />
   </div>
-</app-page>
+</section>
+<section class="wrap featured" aria-labelledby="suite">
+  <p class="eyebrow">Featured project</p>
+  <div class="heading">
+    <h2 id="suite"><a routerLink="/gofpsynth">GoFPSynth</a></h2>
+    <a class="text-link" routerLink="/gofpsynth">
+      Explore suite
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M3 12h17m-7-7 7 7-7 7"/>
+      </svg>
+    </a>
+  </div>
+  <p>Four open-source instruments built on a shared C core.</p>
+  <audio #preview (ended)="playing.set('')" preload="none"></audio>
+  <div class="instruments">
+    @for (instrument of instruments; track instrument.id) {
+      <article [class.selected]="playing() === instrument.id">
+        <a routerLink="/gofpsynth" [fragment]="instrument.id">
+          <div class="cover">
+            <img [src]="mediaPath + instrument.id + '-preview.webp'" alt="">
+          </div>
+          <div class="label">
+            <h3>{{ instrument.name }}</h3>
+            <p>{{ instrument.type }}</p>
+          </div>
+        </a>
+        <button (click)="toggleSample(instrument.id)"
+                [attr.aria-label]="(playing() === instrument.id ? 'Stop ' : 'Play ') + instrument.name + ' sample'">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            @if (playing() === instrument.id) {
+              <rect x="5" y="5" width="10" height="10" rx="1" />
+            } @else {
+              <path d="M6 3.8Q6 2.6 7.2 3.3L17 9.3Q18 10 17 10.7L7.2 16.7Q6 17.4 6 16.2Z"/>
+            }
+          </svg>
+        </button>
+      </article>
+    }
+  </div>
+  @if (failed()) {
+    <p role="alert">This sample couldn’t play. Try again or <a class="text-link" [href]="mediaPath + failed() + '.mp3'">open the audio file</a>.</p>
+  }
+</section>

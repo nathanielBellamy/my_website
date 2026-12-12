@@ -1,3 +1,4 @@
+import { EditorState } from '../../../components/content-editor/editor-state';
 import { Component, inject } from '@angular/core';
 import { GrooveJrService } from '../../../services/groove-jr.service';
 import { Router } from '@angular/router';
@@ -13,15 +14,11 @@ import { GrooveJrFormComponent } from '../../../components/groove-jr-form/groove
 })
 export class CreateGrooveJrContentComponent {
   private readonly grooveJrService = inject(GrooveJrService);
+  readonly state = new EditorState();
   private readonly router = inject(Router);
 
-  async createContent(content: GrooveJrContent) {
-    try {
-      await this.grooveJrService.createGrooveJrContent(content);
-      this.router.navigate(['/groovejr']);
-    } catch (error) {
-      console.error('Error creating GrooveJr content:', error);
-    }
+  createContent(content: GrooveJrContent) {
+    return this.state.save(() => this.grooveJrService.createGrooveJrContent(content), () => this.goBack());
   }
 
   goBack() {

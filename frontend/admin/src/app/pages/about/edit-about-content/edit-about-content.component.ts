@@ -1,3 +1,4 @@
+import { EditorState } from '../../../components/content-editor/editor-state';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { AboutService } from '../../../services/about.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -14,6 +15,7 @@ import { AboutFormComponent } from '../../../components/about-form/about-form.co
 export class EditAboutContentComponent implements OnInit {
   private readonly aboutService = inject(AboutService);
   private readonly route = inject(ActivatedRoute);
+  readonly state = new EditorState();
   private readonly router = inject(Router);
 
   aboutContent = signal<AboutContent | undefined>(undefined);
@@ -24,20 +26,13 @@ export class EditAboutContentComponent implements OnInit {
       if (id) {
         this.aboutService.getAboutContentById(id).then(content => {
           this.aboutContent.set(content);
-        }).catch(error => {
-          console.error('Error fetching about content:', error);
-        });
+        }).catch(() => this.state.loadError.set(true));
       }
     });
   }
 
-  async updateContent(content: AboutContent) {
-    try {
-      await this.aboutService.updateAboutContent(content);
-      this.router.navigate(['/about']);
-    } catch (error) {
-      console.error('Error updating about content:', error);
-    }
+  updateContent(content: AboutContent) {
+    return this.state.save(() => this.aboutService.updateAboutContent(content), () => this.goBack());
   }
 
   goBack() {

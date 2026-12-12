@@ -1,3 +1,4 @@
+import { EditorState } from '../../../components/content-editor/editor-state';
 import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { BlogFormComponent } from '../../../components/blog-form/blog-form.component';
@@ -13,15 +14,11 @@ import { BlogPost } from '../../../models/data-models';
 })
 export class CreateBlogPostComponent {
   private readonly blogService = inject(BlogService);
+  readonly state = new EditorState();
   private readonly router = inject(Router);
 
-  async createPost(post: BlogPost) {
-    try {
-      await this.blogService.createBlogPost(post);
-      await this.router.navigate(['/blog']);
-    } catch (error) {
-      console.error('Error creating blog post:', error);
-    }
+  createPost(post: BlogPost) {
+    return this.state.save(() => this.blogService.createBlogPost(post), () => this.goBack());
   }
 
   async goBack() {

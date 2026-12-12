@@ -11,9 +11,10 @@ export class ScrollFadeInDirective implements OnInit, OnDestroy {
 
   @Input() delay: number = 0;
   @Input() threshold: number = 0;
-  @Input() duration: number = 700;
+  @Input() duration: number = 320;
 
   ngOnInit() {
+    if (!globalThis.IntersectionObserver || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     this.setupInitialState();
     this.setupObserver();
   }
@@ -24,13 +25,13 @@ export class ScrollFadeInDirective implements OnInit, OnDestroy {
 
   private setupInitialState() {
     this.renderer.addClass(this.el.nativeElement, 'opacity-0');
-    this.renderer.addClass(this.el.nativeElement, 'translate-y-12');
-    this.renderer.addClass(this.el.nativeElement, 'transition-all');
+    this.renderer.addClass(this.el.nativeElement, 'translate-y-2');
+    this.renderer.addClass(this.el.nativeElement, 'transition-[opacity,translate]');
     this.renderer.setStyle(this.el.nativeElement, 'transition-duration', `${this.duration}ms`);
     this.renderer.setStyle(this.el.nativeElement, 'transition-timing-function', 'cubic-bezier(0.16, 1, 0.3, 1)'); // Custom ease-out
     
     if (this.delay > 0) {
-      this.renderer.setStyle(this.el.nativeElement, 'transition-delay', `${this.delay}ms`);
+      this.renderer.setStyle(this.el.nativeElement, 'transition-delay', `${Math.min(this.delay, 80)}ms`);
     }
   }
 
@@ -44,7 +45,7 @@ export class ScrollFadeInDirective implements OnInit, OnDestroy {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
           this.renderer.removeClass(this.el.nativeElement, 'opacity-0');
-          this.renderer.removeClass(this.el.nativeElement, 'translate-y-12');
+          this.renderer.removeClass(this.el.nativeElement, 'translate-y-2');
           this.renderer.addClass(this.el.nativeElement, 'opacity-100');
           this.renderer.addClass(this.el.nativeElement, 'translate-y-0');
           this.observer?.unobserve(this.el.nativeElement);

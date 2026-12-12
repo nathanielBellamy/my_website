@@ -1,0 +1,77 @@
+@if (scene()) {
+  <svg viewBox="0 0 480 180" preserveAspectRatio="xMidYMid slice" class="landscape">
+    <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5"
+          d="M12 70h.2M39 34h.2M70 56h.2M114 37h.2M184 47h.2M253 18h.2M291 71h.2M356 39h.2M441 58h.2M163 81h.2M385 66h.2M410 23h.2"/>
+    <path fill="currentColor" d="M195 61l.8 4 4 .8-4 .8-.8 4-.8-4-4-.8 4-.8zm205-16 1 5 5 1-5 1-1 5-1-5-5-1 5-1z"/>
+    @switch (variant()) {
+      @case (0) {
+        <circle cx="296" cy="90" r="40" fill="#b6ffea"/>
+        <path fill="#4bafa7" d="M0 100l90-40 83 42 48-16 51 25 102-44 106 28v90H0Z"/>
+        <path fill="#23747a" d="M0 96l49-30 72 33 40-9 66 26 68-17 39-4 86-41 60 26v105H0Z"/>
+        <path fill="#104653" d="M0 77l75 21 45 5 103 29 133-29 47-19 77-6v102H0Z"/>
+        <path fill="#0b2737" d="M0 87l64 15 51 22 120 29 119-29 126-34v90H0Z"/>
+      }
+      @case (1) {
+        <g transform="rotate(-22 164 82)">
+          <circle cx="164" cy="82" r="38" fill="#c3adff"/>
+          <ellipse cx="164" cy="82" rx="79" ry="9" fill="none" stroke="#eae4ff" stroke-width="2"/>
+          <path d="M126 82a38 38 0 0 1 76 0" fill="#c3adff"/>
+        </g>
+        <path fill="#7566b6" d="M0 92l90-16 59 34 123-50 89 48 119-58v130H0Z"/>
+        <path fill="#423879" d="M0 131l125-44 59 27 54-14 75-21 167 46v55H0Z"/>
+        <path fill="#231f48" d="M0 92l96 23 78 28 141-36 36 5 129-42v110H0Z"/>
+      }
+      @case (2) {
+        <circle cx="315" cy="80" r="46" fill="#ffd59a"/>
+        <path fill="#c87055" d="M0 77Q103 65 199 100T480 72V180H0Z"/>
+        <path fill="#914153" d="M0 128Q124 66 266 108T480 88V180H0Z"/>
+        <path fill="#562b46" d="M0 95Q79 82 203 126T480 101V180H0Z"/>
+        <path fill="#291e34" d="M0 162Q127 155 256 123T480 145V180H0Z"/>
+      }
+      @case (3) {
+        <path fill="#e6f6ff" d="M151 37a32 32 0 1 0 35 43 30 30 0 0 1-35-43"/>
+        <path fill="#32659b" d="M0 130l86-70 86 58 84-70 53 46 50-17 81 35 40-22v90H0Z"/>
+        <path fill="#88bce3" d="M213 84l43-36 40 35-37-19 9 14-19-11Z"/>
+        <path fill="#174170" d="M0 98l133 42 111-58 104 53 132-73v118H0Z"/>
+        <path fill="#0c2444" d="M0 143l105-41 113 37 92-30 64-10 106 46v35H0Z"/>
+      }
+      @default {
+        <circle cx="236" cy="96" r="56" fill="#ffc7bf"/>
+        <path stroke="#a34974" stroke-width="4" d="M173 88h126m-126 10h126m-126 10h126m-126 10h126"/>
+        <path fill="#843e72" d="M0 60l78 17 86 30 52-4 85 8 72-33 107-6v108H0Z"/>
+        <path fill="#41254b" d="M0 130l83-19 67 11 136-9 103-25 91-23v115H0Z"/>
+      }
+    }
+    <path fill="#091621" opacity=".85" d="M0 122Q92 122 192 157T480 127V180H0Z"/>
+  </svg>
+} @else {
+  <svg viewBox="-100 -100 200 200" fill="none" stroke="currentColor" stroke-width="1.15">
+    @switch (variant()) {
+      @case (0) {
+        @for (i of lines; track i) {
+          <ellipse rx="80" ry="38" [attr.transform]="'rotate(' + i * 5 + ') translate(8 0)'"/>
+        }
+      }
+      @case (1) {
+        @for (i of lines; track i) {
+          <rect x="-57" y="-57" width="114" height="114" rx="12" [attr.transform]="'rotate(' + i * 3 + ') scale(' + (1.17 - i * .028) + ')'"/>
+        }
+      }
+      @case (2) {
+        @for (i of lines; track i) {
+          <path d="M-130 12C-61 10-66-32-29-31S8 52 39 34 56-25 130-28" [attr.transform]="'translate(' + (i - 18) + ' ' + (i * 2.7 - 47) + ') rotate(-18)'"/>
+        }
+      }
+      @case (3) {
+        @for (i of lines; track i) {
+          <ellipse rx="56" ry="28" [attr.transform]="'rotate(' + i * 10 + ') translate(31 0) rotate(40)'"/>
+        }
+      }
+      @default {
+        @for (i of lines; track i) {
+          <ellipse rx="74" ry="24" [attr.transform]="'translate(0 ' + (i * 2.7 - 47) + ') rotate(' + (i * 2.8 - 50) + ')'"/>
+        }
+      }
+    }
+  </svg>
+}

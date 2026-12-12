@@ -4,7 +4,7 @@
     appScrollFadeIn>
     <a
       routerLink="/about"
-      class="text-vibrant-yellow hover:text-vibrant-yellow/80 transition-colors flex items-center gap-2 mb-4 font-medium">
+      class="text-primary-accent hover:text-primary-accent/80 transition-colors flex items-center gap-2 mb-4 font-medium">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
@@ -21,12 +21,14 @@
     </a>
   </div>
 
-  @if (loading() || error()) {
+  @if (error()) {
+    <p role="alert">This page couldn’t load. Please try again later.</p>
+  } @else if (loading()) {
     <div
       class="flex justify-center items-center h-64"
       role="status"
       aria-label="Loading content">
-      <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-vibrant-yellow"></div>
+      <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary-accent"></div>
     </div>
   } @else if (aboutContent(); as content) {
     <article

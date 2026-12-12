@@ -1,11 +1,17 @@
-.infinite-scroll-container {
+.loading-indicator {
+  text-align: center;
   padding: 1rem;
 }
 
-.loading-indicator,
-.all-loaded-indicator {
-  text-align: center;
-  padding: 1rem;
-  font-style: italic;
-  color: #888;
+@media (min-width: 681px) {
+  :host(.chapters) .infinite-scroll-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :host(.chapters) .infinite-scroll-container > :first-child,
+  :host(.chapters) .infinite-scroll-container > :nth-child(even):has(+ .sentinel),
+  :host(.chapters) .sentinel,
+  :host(.chapters) .infinite-scroll-container > [role] {
+    grid-column: 1 / -1;
+  }
 }

@@ -1,3 +1,4 @@
+import { EditorState } from '../../../components/content-editor/editor-state';
 import { Component, inject } from '@angular/core';
 import { AboutService } from '../../../services/about.service';
 import { Router } from '@angular/router';
@@ -13,15 +14,11 @@ import { AboutFormComponent } from '../../../components/about-form/about-form.co
 })
 export class CreateAboutContentComponent {
   private readonly aboutService = inject(AboutService);
+  readonly state = new EditorState();
   private readonly router = inject(Router);
 
-  async createContent(content: AboutContent) {
-    try {
-      await this.aboutService.createAboutContent(content);
-      this.router.navigate(['/about']);
-    } catch (error) {
-      console.error('Error creating about content:', error);
-    }
+  createContent(content: AboutContent) {
+    return this.state.save(() => this.aboutService.createAboutContent(content), () => this.goBack());
   }
 
   goBack() {

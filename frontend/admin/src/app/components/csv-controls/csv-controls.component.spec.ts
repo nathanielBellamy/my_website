@@ -86,12 +86,16 @@ describe('CsvControlsComponent', () => {
     const event = { target: { files: [file], value: 'fakepath' } } as unknown as Event;
     
     csvServiceMock.importCsv.mockReturnValue(of({}));
-    jest.spyOn(window, 'alert').mockImplementation(() => {});
+
 
     const component = fixture.debugElement.query(By.directive(CsvControlsComponent)).componentInstance;
+    const refreshed = jest.fn();
+    component.imported.subscribe(refreshed);
     component.onFileSelected(event);
+    fixture.detectChanges();
 
     expect(csvServiceMock.importCsv).toHaveBeenCalledWith('test-entity', file);
-    expect(window.alert).toHaveBeenCalledWith('Import successful');
+    expect(refreshed).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.textContent).toContain('Import successful');
   });
 });

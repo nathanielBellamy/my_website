@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/angular';
 import { WorkContentListComponent } from './work-content-list.component';
-import { WorkService } from 'app/services/work.service';
-import { WorkContent } from '../../models/data-models';
+import { WorkService } from '../../../services/work.service';
+import { WorkContent } from '../../../models/data-models';
 
 
 describe('WorkContentListComponent', () => {
@@ -20,7 +20,6 @@ describe('WorkContentListComponent', () => {
   it('should create', async () => {
     await render(WorkContentListComponent, {
       providers: [{ provide: WorkService, useValue: mockWorkService }],
-
     });
     expect(screen.getByText('Work Content')).toBeInTheDocument();
   });
@@ -28,7 +27,6 @@ describe('WorkContentListComponent', () => {
   it('should fetch work content on ngOnInit', async () => {
     await render(WorkContentListComponent, {
       providers: [{ provide: WorkService, useValue: mockWorkService }],
-
     });
 
     expect(mockWorkService.getAllWorkContent).toHaveBeenCalled();
@@ -42,7 +40,6 @@ describe('WorkContentListComponent', () => {
   it('should delete work content and refresh the list', async () => {
     await render(WorkContentListComponent, {
       providers: [{ provide: WorkService, useValue: mockWorkService }],
-
     });
 
     // Wait for initial content to be present
@@ -60,5 +57,17 @@ describe('WorkContentListComponent', () => {
     await waitFor(() => {
       expect(mockWorkService.getAllWorkContent).toHaveBeenCalledTimes(2); // Initial fetch + refresh
     });
+  });
+
+  it('distinguishes a failed request from an empty list and supports retry', async () => {
+    (mockWorkService.getAllWorkContent as jest.Mock).mockRejectedValueOnce(new Error('Offline'));
+    await render(WorkContentListComponent, {
+      providers: [{ provide: WorkService, useValue: mockWorkService }],
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load');
+    expect(screen.queryByText(/No current entries/)).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Work 1')).toBeInTheDocument();
   });
 });

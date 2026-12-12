@@ -1,9 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/angular';
 import { CreateWorkContentComponent } from './create-work-content.component';
-import { WorkService } from 'app/services/work.service';
+import { WorkService } from '../../../services/work.service';
 import { Router } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-import { WorkContent } from '../../models/data-models';
 import { provideMarkdown } from 'ngx-markdown';
 
 describe('CreateWorkContentComponent', () => {
@@ -67,5 +65,29 @@ describe('CreateWorkContentComponent', () => {
 
     const cancelButton = screen.getByRole('button', { name: /Cancel/i });
     await fireEvent.click(cancelButton);
+  });
+
+  it('keeps the draft after a failed save and lets the user retry', async () => {
+    let rejectSave!: (reason: Error) => void;
+    const pending = new Promise((_, reject) => { rejectSave = reject; });
+    (mockWorkService.createWorkContent as jest.Mock).mockReturnValueOnce(pending);
+    await render(CreateWorkContentComponent, {
+      providers: [
+        { provide: WorkService, useValue: mockWorkService },
+        { provide: Router, useValue: mockRouter },
+        provideMarkdown(),
+      ],
+    });
+
+    await fireEvent.input(screen.getByLabelText('Title'), { target: { value: 'Draft' } });
+    await fireEvent.input(screen.getByLabelText('Content'), { target: { value: 'Notes' } });
+    await fireEvent.click(screen.getByTestId('button-save'));
+    expect(screen.getByTestId('button-save')).toBeDisabled();
+    rejectSave(new Error('Offline'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
+    expect(screen.getByLabelText('Content')).toHaveValue('Notes');
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByTestId('button-save'));
+    await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledWith(['/work']));
   });
 });

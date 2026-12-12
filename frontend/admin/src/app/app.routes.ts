@@ -1,19 +1,5 @@
 import { Routes } from '@angular/router';
-import { BlogComponent } from './pages/blog/blog-content-list/blog.component';
-import { CreateBlogPostComponent } from './pages/blog/create-blog-post/create-blog-post.component';
-import { EditBlogPostComponent } from './pages/blog/edit-blog-post/edit-blog-post.component';
-import { WorkContentListComponent } from './pages/work/work-content-list/work-content-list.component';
-import { CreateWorkContentComponent } from './pages/work/create-work-content/create-work-content.component';
-import { EditWorkContentComponent } from './pages/work/edit-work-content/edit-work-content.component';
-import { GrooveJrContentListComponent } from './pages/groovejr/groove-jr-content-list/groove-jr-content-list.component';
-import { CreateGrooveJrContentComponent } from './pages/groovejr/create-groove-jr-content/create-groove-jr-content.component';
-import { EditGrooveJrContentComponent } from './pages/groovejr/edit-groove-jr-content/edit-groove-jr-content.component';
-import { AboutContentListComponent } from './pages/about/about-content-list/about-content-list.component';
-import { CreateAboutContentComponent } from './pages/about/create-about-content/create-about-content.component';
-import { EditAboutContentComponent } from './pages/about/edit-about-content/edit-about-content.component';
-import { GalleryComponent } from './pages/gallery/gallery.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
-import { LogsComponent } from './pages/logs/logs.component';
 
 export const routes: Routes = [
   {
@@ -27,58 +13,59 @@ export const routes: Routes = [
   },
   {
     path: 'logs',
-    component: LogsComponent,
+    loadComponent: () => import('./pages/logs/logs.component').then(m => m.LogsComponent),
   },
   {
     path: 'work',
-    component: WorkContentListComponent,
+    loadComponent: () => import('./pages/work/work-content-list/work-content-list.component').then(m => m.WorkContentListComponent),
   },
   {
     path: 'work/new',
-    component: CreateWorkContentComponent,
+    loadComponent: () => import('./pages/work/create-work-content/create-work-content.component').then(m => m.CreateWorkContentComponent),
   },
   {
     path: 'work/:id/edit',
-    component: EditWorkContentComponent,
+    loadComponent: () => import('./pages/work/edit-work-content/edit-work-content.component').then(m => m.EditWorkContentComponent),
   },
   {
     path: 'groovejr',
-    component: GrooveJrContentListComponent,
+    loadComponent: () => import('./pages/groovejr/groove-jr-content-list/groove-jr-content-list.component').then(m => m.GrooveJrContentListComponent),
   },
   {
     path: 'groovejr/new',
-    component: CreateGrooveJrContentComponent,
+    loadComponent: () => import('./pages/groovejr/create-groove-jr-content/create-groove-jr-content.component').then(m => m.CreateGrooveJrContentComponent),
   },
   {
     path: 'groovejr/:id/edit',
-    component: EditGrooveJrContentComponent,
+    loadComponent: () => import('./pages/groovejr/edit-groove-jr-content/edit-groove-jr-content.component').then(m => m.EditGrooveJrContentComponent),
   },
   {
     path: 'about',
-    component: AboutContentListComponent,
+    loadComponent: () => import('./pages/about/about-content-list/about-content-list.component').then(m => m.AboutContentListComponent),
   },
   {
     path: 'about/new',
-    component: CreateAboutContentComponent,
+    loadComponent: () => import('./pages/about/create-about-content/create-about-content.component').then(m => m.CreateAboutContentComponent),
   },
   {
     path: 'about/:id/edit',
-    component: EditAboutContentComponent,
+    loadComponent: () => import('./pages/about/edit-about-content/edit-about-content.component').then(m => m.EditAboutContentComponent),
   },
   {
     path: 'blog',
-    component: BlogComponent,
+    loadComponent: () => import('./pages/blog/blog-content-list/blog.component').then(m => m.BlogComponent),
   },
   {
     path: 'blog/new',
-    component: CreateBlogPostComponent,
+    loadComponent: () => import('./pages/blog/create-blog-post/create-blog-post.component').then(m => m.CreateBlogPostComponent),
   },
   {
     path: 'blog/:id/edit',
-    component: EditBlogPostComponent,
+    loadComponent: () => import('./pages/blog/edit-blog-post/edit-blog-post.component').then(m => m.EditBlogPostComponent),
   },
   {
     path: 'gallery',
-    component: GalleryComponent,
+    loadComponent: () => import('./pages/gallery/gallery.component').then(m => m.GalleryComponent),
   },
+  { path: '**', redirectTo: 'dashboard' },
 ];

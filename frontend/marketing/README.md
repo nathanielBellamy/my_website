@@ -1,6 +1,38 @@
 # Marketing
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 19.1.4.
+## GoFPSynth
+
+The home page and `/gofpsynth` read the same catalog in
+`src/app/pages/gofpsynth/instruments.ts`. Keep instrument IDs stable. They
+form shareable links such as `/gofpsynth#formula-drum` and select the files
+in `public/media/gofpsynth/`. Media is checked in, so building the website
+doesn't require a GoFPSynth checkout or a running CMS.
+
+For each instrument, use the release screenshot at full size as
+`<id>.webp` and a smaller 840px-wide copy as `<id>-preview.webp`. The
+originals are in `GoFPSynth_Releases/screenshots/` (Ice theme for Midi
+Ranger). The GIFs and hardware photos come from
+`GoFPSynth/presentation/gifs/linkedin/`. Only the Play GIF button requests
+the animated file. Avoid placing assets directly under `public/gofpsynth/`
+because the Go server would treat the route as a directory.
+
+To regenerate the audio, run these commands in GoFPSynth after building the
+host renderer, using an empty output folder for the WAVs.
+
+```sh
+mkdir -p build/web-samples
+build/host/fb_render build/web-samples/fuzz-buck.wav
+build/host/fb_render --synth gnomerheim build/web-samples/gnomerheim.wav --bpm 100
+build/host/fb_render --synth formula-drum build/web-samples/formula-drum.wav --kit MONZA_GP
+build/host/fb_render build/web-samples/midi-ranger.wav --patch HYPER_PLUCK --ranger --notes 60 --hold 8
+cp fpga/build/fpga_workstation_master.wav build/web-samples/workstation.wav
+for file in build/web-samples/*.wav; do
+  ffmpeg -i "$file" -af "loudnorm=I=-18:TP=-2:LRA=9" -ar 44100 -codec:a libmp3lame -b:a 160k "${file%.wav}.mp3"
+done
+```
+
+The workstation render comes from `make -C fpga test-workstation`. Copy the
+resulting MP3 files into `public/media/gofpsynth/` after checking playback.
 
 ## Development server
 

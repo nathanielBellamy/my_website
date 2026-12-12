@@ -1,3 +1,4 @@
+import { EditorState } from '../../../components/content-editor/editor-state';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BlogFormComponent } from '../../../components/blog-form/blog-form.component';
@@ -14,6 +15,7 @@ import { BlogPost } from '../../../models/data-models';
 export class EditBlogPostComponent implements OnInit {
   private readonly blogService = inject(BlogService);
   private readonly route = inject(ActivatedRoute);
+  readonly state = new EditorState();
   private readonly router = inject(Router);
 
   blogPost = signal<BlogPost | undefined>(undefined);
@@ -23,19 +25,12 @@ export class EditBlogPostComponent implements OnInit {
     if (id) {
       this.blogService.getBlogPostById(id).then((post) => {
         this.blogPost.set(post);
-      }).catch((error) => {
-        console.error('Error fetching blog post:', error);
-      });
+      }).catch(() => this.state.loadError.set(true));
     }
   }
 
-  async updatePost(post: BlogPost) {
-    try {
-      await this.blogService.updateBlogPost(post);
-      await this.router.navigate(['/blog']);
-    } catch (error) {
-      console.error('Error updating blog post:', error);
-    }
+  updatePost(post: BlogPost) {
+    return this.state.save(() => this.blogService.updateBlogPost(post), () => this.goBack());
   }
 
   async goBack() {

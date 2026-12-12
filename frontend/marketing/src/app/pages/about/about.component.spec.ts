@@ -61,10 +61,11 @@ describe('AboutComponent', () => {
     });
   });
 
-  it.skip('should show error message on error', async () => {
+  it('should show error message on error', async () => {
     errorSignal.set('Test Error');
     await waitFor(() => {
-      screen.getByText('Error: Test Error');
+      screen.getByRole('alert');
+      screen.getByRole('button', { name: 'Try again' });
     });
   });
 });

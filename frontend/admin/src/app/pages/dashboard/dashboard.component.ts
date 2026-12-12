@@ -22,7 +22,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   protected readonly health = signal<HealthInfo | null>(null);
   protected readonly recentErrors = signal<LogEntry[]>([]);
-  protected readonly loading = signal(true);
+  protected readonly loading = signal(false);
+  protected readonly failed = signal(false);
+  protected readonly links = [
+    { path: 'blog', title: 'Blog' },
+    { path: 'work', title: 'Work' },
+    { path: 'about', title: 'About' },
+    { path: 'groovejr', title: 'GrooveJr' },
+    { path: 'gallery', title: 'Gallery' },
+    { path: 'logs', title: 'Logs' },
+  ];
   protected readonly lastRefresh = signal<Date | null>(null);
 
   ngOnInit(): void {
@@ -37,6 +46,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   protected async refresh(): Promise<void> {
+    if (this.loading()) return;
     this.loading.set(true);
 
     try {
@@ -46,10 +56,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
       ]);
 
       this.health.set(healthData);
-      this.recentErrors.set(errorLogs.data);
+      this.recentErrors.set(errorLogs.data ?? []);
+      this.failed.set(false);
       this.lastRefresh.set(new Date());
-    } catch (err) {
-      console.error('Error loading dashboard data:', err);
+    } catch {
+      this.failed.set(true);
     } finally {
       this.loading.set(false);
     }

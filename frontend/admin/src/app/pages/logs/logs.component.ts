@@ -40,9 +40,14 @@ export class LogsComponent implements OnInit, OnDestroy {
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private copiedTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly LogLevel = LogLevel;
+  protected readonly levels = [LogLevel.INFO, LogLevel.WARN, LogLevel.ERROR, LogLevel.DEBUG, LogLevel.FATAL];
+  protected readonly ranges = Object.values(TimeRange);
+  protected readonly failed = signal(false);
+  protected readonly loading = signal(false);
+  protected readonly copyFailed = signal(false);
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private request = 0;
   protected readonly ConnectionStatus = ConnectionStatus;
-  protected readonly TimeRange = TimeRange;
 
   protected readonly entries = signal<LogEntry[]>([]);
   protected readonly connectionStatus = signal<ConnectionStatus>(ConnectionStatus.DISCONNECTED);
@@ -54,7 +59,7 @@ export class LogsComponent implements OnInit, OnDestroy {
   protected readonly selectedDate = signal('');
   protected readonly historyPage = signal(1);
   protected readonly historyTotal = signal(0);
-  protected readonly expandedEntries = signal<Set<number>>(new Set());
+  protected readonly expandedEntries = signal<Set<LogEntry>>(new Set());
   protected readonly copiedFeedback = signal(false);
 
   protected readonly levelCounts = computed(() => {
@@ -108,9 +113,7 @@ export class LogsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.disconnectSSE();
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-    }
+    clearTimeout(this.searchTimer);
     if (this.copiedTimeout) {
       clearTimeout(this.copiedTimeout);
     }
@@ -118,7 +121,7 @@ export class LogsComponent implements OnInit, OnDestroy {
 
   protected connectSSE(): void {
     this.disconnectSSE();
-    this.entries.set([]);
+    this.clearEntries();
     this.connectionStatus.set(ConnectionStatus.RECONNECTING);
 
     this.eventSource = this.logsService.streamLogs({
@@ -189,6 +192,26 @@ export class LogsComponent implements OnInit, OnDestroy {
     } else {
       this.selectedLevel.set(level);
     }
+    if (this.isHistoryMode()) {
+      this.historyPage.set(1);
+      this.loadHistory();
+    }
+  }
+
+  protected search(query: string) {
+    this.searchText.set(query);
+    if (!this.isHistoryMode()) return;
+    this.request++;
+    clearTimeout(this.searchTimer);
+    this.historyPage.set(1);
+    this.searchTimer = setTimeout(() => this.loadHistory(), 300);
+  }
+
+  protected changeDate(date: string) {
+    this.selectedDate.set(date);
+    this.selectedTimeRange.set(TimeRange.ALL);
+    this.historyPage.set(1);
+    this.loadHistory();
   }
 
   protected setTimeRange(range: TimeRange): void {
@@ -197,22 +220,23 @@ export class LogsComponent implements OnInit, OnDestroy {
 
   protected clearEntries(): void {
     this.entries.set([]);
+    this.expandedEntries.set(new Set());
   }
 
-  protected toggleEntryExpanded(index: number): void {
+  protected toggleEntryExpanded(entry: LogEntry): void {
     this.expandedEntries.update((prev) => {
       const next = new Set(prev);
-      if (next.has(index)) {
-        next.delete(index);
+      if (next.has(entry)) {
+        next.delete(entry);
       } else {
-        next.add(index);
+        next.add(entry);
       }
       return next;
     });
   }
 
-  protected isEntryExpanded(index: number): boolean {
-    return this.expandedEntries().has(index);
+  protected isEntryExpanded(entry: LogEntry): boolean {
+    return this.expandedEntries().has(entry);
   }
 
   protected fieldCount(fields: Record<string, string> | undefined): number {
@@ -220,10 +244,12 @@ export class LogsComponent implements OnInit, OnDestroy {
     return Object.keys(fields).length;
   }
 
-  protected copyLogsToClipboard(): void {
+  protected async copyLogsToClipboard(): Promise<void> {
+    this.copyFailed.set(false);
     const entries = this.filteredEntries();
     const csv = this.buildCsv(entries);
-    navigator.clipboard.writeText(csv).then(() => {
+    try {
+      await navigator.clipboard.writeText(csv);
       this.copiedFeedback.set(true);
       if (this.copiedTimeout) {
         clearTimeout(this.copiedTimeout);
@@ -231,11 +257,18 @@ export class LogsComponent implements OnInit, OnDestroy {
       this.copiedTimeout = setTimeout(() => {
         this.copiedFeedback.set(false);
       }, 2000);
-    });
+    } catch {
+      this.copyFailed.set(true);
+    }
   }
 
   protected async loadHistory(): Promise<void> {
     this.disconnectSSE();
+    clearTimeout(this.searchTimer);
+    const request = ++this.request;
+    this.failed.set(false);
+    this.loading.set(true);
+    this.clearEntries();
     this.isHistoryMode.set(true);
     this.connectionStatus.set(ConnectionStatus.DISCONNECTED);
 
@@ -247,10 +280,16 @@ export class LogsComponent implements OnInit, OnDestroy {
         level: this.selectedLevel() || undefined,
         search: this.searchText() || undefined,
       });
-      this.entries.set(result.data);
+      if (request !== this.request) return;
+      this.entries.set(result.data ?? []);
       this.historyTotal.set(result.total);
-    } catch (err) {
-      console.error('Error loading log history:', err);
+    } catch {
+      if (request === this.request) {
+        this.failed.set(true);
+        this.historyTotal.set(0);
+      }
+    } finally {
+      if (request === this.request) this.loading.set(false);
     }
   }
 
@@ -270,41 +309,14 @@ export class LogsComponent implements OnInit, OnDestroy {
   }
 
   protected switchToLive(): void {
+    if (!this.isHistoryMode()) return;
+    clearTimeout(this.searchTimer);
+    this.request++;
+    this.loading.set(false);
+    this.failed.set(false);
     this.isHistoryMode.set(false);
     this.historyPage.set(1);
     this.connectSSE();
-  }
-
-  protected getLevelClass(level: string): string {
-    switch (level?.toLowerCase()) {
-      case 'error':
-      case 'fatal':
-        return 'text-red-400';
-      case 'warn':
-        return 'text-yellow-400';
-      case 'info':
-        return 'text-blue-400';
-      case 'debug':
-        return 'text-gray-400';
-      default:
-        return 'text-gray-500';
-    }
-  }
-
-  protected getLevelBgClass(level: string): string {
-    switch (level?.toLowerCase()) {
-      case 'error':
-      case 'fatal':
-        return 'bg-red-900/30 border-red-700';
-      case 'warn':
-        return 'bg-yellow-900/30 border-yellow-700';
-      case 'info':
-        return 'bg-blue-900/30 border-blue-700';
-      case 'debug':
-        return 'bg-gray-800/30 border-gray-600';
-      default:
-        return 'bg-gray-800/30 border-gray-600';
-    }
   }
 
   protected formatTime(time: string): string {
@@ -315,13 +327,6 @@ export class LogsComponent implements OnInit, OnDestroy {
     } catch {
       return time;
     }
-  }
-
-  protected formatFields(fields: Record<string, string> | undefined): string {
-    if (!fields || Object.keys(fields).length === 0) return '';
-    return Object.entries(fields)
-      .map(([k, v]) => `${k}=${v}`)
-      .join(' ');
   }
 
   private getTimeCutoff(range: TimeRange): number | null {

@@ -130,4 +130,14 @@ describe('DashboardComponent', () => {
     expect(screen.getByTestId('dashboard-link-work')).toBeInTheDocument();
     expect(screen.getByTestId('dashboard-link-blog')).toBeInTheDocument();
   });
+
+  it('does not report a clean error log when history is unavailable', async () => {
+    (mockLogsService.getLogHistory as jest.Mock).mockRejectedValueOnce(new Error('Offline'));
+    await render(DashboardComponent, {
+      providers: [{ provide: LogsService, useValue: mockLogsService }],
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t refresh');
+    expect(screen.queryByText(/No recent errors/)).not.toBeInTheDocument();
+  });
 });
