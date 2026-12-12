@@ -28,7 +28,6 @@ We run the following security scans on every push:
 
 - **Trivy**: Vulnerability scanning for filesystem and dependencies.
 - **Gosec**: Static analysis for Go code to detect common security pitfalls.
-- **Squirrel**: Dynamic website audit for security headers, SSL, and other web-level vulnerabilities.
 - **npm audit**: Checking for known vulnerabilities in Node.js dependencies.
 
 ## Security Roadmap

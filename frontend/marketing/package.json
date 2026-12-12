@@ -38,9 +38,9 @@
     "zone.js": "~0.15.0"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "^2.6.0",
-    "@angular-devkit/build-angular": "^21.2.14",
-    "@angular/cli": "^21.2.14",
+    "@analogjs/vite-plugin-angular": "^3.1.0",
+    "@angular/build": "^21.2.33",
+    "@angular/cli": "^21.2.33",
     "@angular/compiler-cli": "^21.2.27",
     "@angular/platform-browser-dynamic": "^21.2.27",
     "@tailwindcss/typography": "^0.5.19",
@@ -51,17 +51,17 @@
     "jest-environment-jsdom": "^30.2.0",
     "jest-preset-angular": "^16.0.0",
     "typescript": "~5.9.3",
-    "vite": "^7.3.5"
+    "vite": "^7.3.8"
   },
   "overrides": {
     "ajv": "^8.18.0",
     "minimatch": "^10.2.1",
-    "serialize-javascript": "^7.0.3",
+    "serialize-javascript": "^7.1.3",
     "test-exclude": "^7.0.1",
     "glob": "^13.0.6",
     "jsdom": "^28.1.0",
-    "undici": "^7.24.0",
+    "undici": "^7.30.1",
     "picomatch": "4.0.4",
-    "webpack-dev-server": "^5.2.4"
+    "tar": "^8.1.8"
   }
 }
