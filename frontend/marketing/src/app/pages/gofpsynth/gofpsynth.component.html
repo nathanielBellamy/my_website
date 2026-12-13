@@ -10,11 +10,33 @@
   </header>
 
   <nav aria-label="GoFPSynth sections">
+    <a routerLink="/gofpsynth" fragment="midi-ranger-reaper">REAPER mix</a>
     @for (item of instruments; track item.id) {
       <a routerLink="/gofpsynth" [fragment]="item.id">{{ item.name }}</a>
     }
     <a routerLink="/gofpsynth" fragment="hardware">Hardware</a>
   </nav>
+
+  <section id="midi-ranger-reaper" aria-labelledby="reaper-title">
+    <div class="description">
+      <p class="eyebrow">Full mix</p>
+      <h2 id="reaper-title">Midi Ranger in REAPER</h2>
+      <p>Midi Ranger handles the synths. Formula Drum handles the beat.</p>
+      <figure>
+        <figcaption>All four instruments at 106 BPM · 0:58</figcaption>
+        <audio controls preload="none" #reaper aria-label="Midi Ranger in REAPER full mix"
+               [src]="mediaPath + 'midi-ranger-reaper.mp3'" (play)="playSample(reaper)"></audio>
+        @if (reaper.error) {
+          <a class="text-link" [href]="reaper.src">Open mix as MP3 ↗</a>
+        }
+      </figure>
+    </div>
+    <a class="session" [href]="mediaPath + 'midi-ranger-reaper.webp'" target="_blank" rel="noopener">
+      <img [src]="mediaPath + 'midi-ranger-reaper.webp'" width="3008" height="1830"
+           alt="REAPER arrangement with a repeating Midi Ranger clip and volume automation for Formula Drum, Fuzz Buck and Gnomerheim">
+      <span>View full REAPER session screenshot ↗</span>
+    </a>
+  </section>
 
   @for (item of instruments; track item.id; let i = $index) {
     <article [id]="item.id" [attr.aria-labelledby]="item.id + '-title'">
@@ -61,12 +83,18 @@
           Fuzz Buck and Midi Ranger run on a NUCLEO-H753ZI board. A patch saved in the desktop plug-in can travel over MIDI to the board.
         </figcaption>
       </figure>
-      <figure>
+      <figure id="midi-ranger-fm1">
         <img loading="lazy" [src]="mediaPath + 'fm-1.webp'" alt="M-VAVE FM-1 pocket synth with its screen and touch keyboard">
         <figcaption>
           <h3>M-VAVE FM-1</h3>
-          My unofficial Midi Ranger firmware turns the FM-1 into a seven-voice ensemble with an 808-style drum machine.
-          <a class="text-link" [href]="repository + '/blob/HEAD/midi-ranger/docs/fm1-install.md'">FM-1 guide ↗</a>
+          <p>Live muting/un-muting parts while pattern chaining.</p>
+          <p>You’ll hear a few dropouts. There’s room to optimize the engine. But it's also a $50 machine running 7 voices.</p>
+          <p class="take">Midi Ranger live on the FM‑1 · 1:30</p>
+          <audio controls preload="none" #fm1 aria-label="Midi Ranger live on the M-VAVE FM-1"
+                 [src]="mediaPath + 'midi-ranger-fm1.mp3'" (play)="playSample(fm1)"></audio>
+          @if (fm1.error) {
+            <a class="text-link" [href]="fm1.src">Open performance as MP3 ↗</a>
+          }
         </figcaption>
       </figure>
     </div>

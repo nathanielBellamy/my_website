@@ -33,7 +33,16 @@
       </svg>
     </a>
   </div>
-  <p>Four open-source instruments built on a shared C core.</p>
+  <p class="suite-preview">
+    Four open-source instruments built on a shared C core.
+    <button class="text-link" (click)="toggleSample('midi-ranger-reaper')">
+      @if (playing() === 'midi-ranger-reaper') {
+        <span aria-hidden="true">■</span> Stop REAPER mix
+      } @else {
+        <span aria-hidden="true">▶</span> Play REAPER mix
+      }
+    </button>
+  </p>
   <audio #preview (ended)="playing.set('')" preload="none"></audio>
   <div class="instruments">
     @for (instrument of instruments; track instrument.id) {

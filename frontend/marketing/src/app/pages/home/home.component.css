@@ -9,6 +9,9 @@ app-wave { position: absolute; left: 46%; width: 72%; height: 100%; top: 0; poin
 .featured { padding-block: clamp(40px, 3.5vw, 54px) 76px; }
 .heading { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; }
 .featured > p:not(.eyebrow) { font-size: 18px; }
+.suite-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; }
+.suite-preview button { font-size: 16px; }
+.suite-preview span { font-size: 12px; }
 .instruments { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-top: 28px; }
 article {
   border: 1px solid #2b313a;
@@ -22,7 +25,7 @@ article > a { display: block; border-radius: inherit; }
 .cover img { width: 156%; max-width: none; margin-top: -5%; transition: transform .45s; }
 .label { padding: 17px 54px 17px 18px; }
 .label p { font-size: 14px; color: var(--color-body-text); margin-top: 3px; }
-button {
+article button {
   position: absolute;
   bottom: 21px;
   right: 15px;
@@ -38,19 +41,19 @@ button {
 article:has(a:hover) { border-color: #525c6a; transform: translateY(-3px); }
 article a:hover img { transform: scale(1.035); }
 .selected { border-color: var(--color-primary-accent); }
-button:hover, .selected button { background: var(--color-primary-accent); color: var(--color-background); }
+article button:hover, .selected button { background: var(--color-primary-accent); color: var(--color-background); }
 @media (max-width: 1150px) {
   .instruments { gap: 12px; }
   .label { padding-left: 12px; }
   h3 { font-size: 18px; }
   .label p { font-size: 12px; }
-  button { right: 10px; bottom: 18px; }
+  article button { right: 10px; bottom: 18px; }
 }
 @media (max-width: 980px) {
   .instruments { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .label { padding-left: 16px; }
   .label p { font-size: 14px; }
-  button { right: 14px; }
+  article button { right: 14px; }
   .summary { max-width: min(46%, 19em); }
 }
 @media (max-width: 740px) {

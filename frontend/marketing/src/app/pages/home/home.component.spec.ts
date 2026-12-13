@@ -11,11 +11,14 @@ describe('HomeComponent', () => {
     expect(audio.hasAttribute('src')).toBe(false);
     audio.play = jest.fn().mockResolvedValue(undefined);
     audio.pause = jest.fn();
+    fireEvent.click(screen.getByRole('button', { name: 'Play REAPER mix' }));
+    expect(audio.src).toContain('/midi-ranger-reaper.mp3');
+    screen.getByRole('button', { name: 'Stop REAPER mix' });
     fireEvent.click(screen.getByRole('button', { name: 'Play Fuzz Buck sample' }));
     expect(audio.src).toContain('/fuzz-buck.mp3');
     fireEvent.click(screen.getByRole('button', { name: 'Play Midi Ranger sample' }));
     expect(audio.src).toContain('/midi-ranger.mp3');
-    expect(audio.play).toHaveBeenCalledTimes(2);
+    expect(audio.play).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole('button', { name: 'Stop Midi Ranger sample' }));
     expect(audio.pause).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /Stop/ })).toBeNull();
