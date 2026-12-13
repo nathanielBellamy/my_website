@@ -1,6 +1,7 @@
+import { environment as localhost } from './environment.localhost';
 
+// ng serve proxies relative API requests to the local Go backend.
 export const environment = {
-  production: false,
+  ...localhost,
   BASE_URL: '',
-  BASE_URL_OLD_SITE: '',
 };

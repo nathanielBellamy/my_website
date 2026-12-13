@@ -109,7 +109,7 @@
               "buildTarget": "marketing:build:production"
             },
             "development": {
-              "buildTarget": "marketing:build:localhost"
+              "buildTarget": "marketing:build:development"
             }
           },
           "defaultConfiguration": "development"

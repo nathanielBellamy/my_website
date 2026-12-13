@@ -16,14 +16,11 @@ a {
 }
 a:is(:hover, :focus-visible) {
   border-color: color-mix(in srgb, var(--ink) 55%, var(--line));
-  transform: translateY(-3px);
   background-color: #161c23;
 }
 .art, .copy { position: relative; }
 .cover { position: absolute; inset: 0; overflow: hidden; }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
-.cover > * { transition: transform .5s ease; }
-a:is(:hover, :focus-visible) .cover > * { transform: scale(1.05); }
 .copy { flex: 1; min-width: 0; align-self: center; padding: 26px 30px; overflow-wrap: anywhere; }
 .meta {
   display: flex;
@@ -39,7 +36,6 @@ a:is(:hover, :focus-visible) .cover > * { transform: scale(1.05); }
 h2 { font-size: clamp(23px, 2.2vw, 29px); line-height: 1.16; text-wrap: pretty; }
 p { line-height: 1.55; margin-top: 10px; }
 .arrow { position: absolute; top: 23px; right: 28px; transition: transform .25s; color: var(--ink); }
-a:is(:hover, :focus-visible) .arrow { transform: translateX(5px); }
 
 .blog .art { width: 26%; min-height: 170px; }
 .blog h2 { font-size: clamp(21px, 2vw, 26px); }
@@ -70,7 +66,13 @@ ul { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 14px; font-size:
     conic-gradient(from 30deg, #0c0d10, #656877 9%, #0c0d10 18% 48%, #656877 59%, #0c0d10 68%);
   transition: transform .55s ease;
 }
-.groovejr a:is(:hover, :focus-visible) .art::before { transform: translateX(9%) rotate(55deg); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  a:is(:hover, :focus-visible) { transform: translateY(-3px); }
+  a:is(:hover, :focus-visible) .arrow { transform: translateX(5px); }
+  .cover img { transition: transform .5s ease; }
+  a:is(:hover, :focus-visible) .cover img { transform: scale(1.05); }
+  .groovejr a:is(:hover, :focus-visible) .art::before { transform: translateX(9%) rotate(55deg); }
+}
 .work a { flex-direction: row-reverse; }
 .work .art { width: 40%; min-height: 224px; }
 .work .copy { padding: 32px 40px; }
