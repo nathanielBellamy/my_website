@@ -3,6 +3,7 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -97,5 +98,96 @@ func TestRateLimitMiddleware_ExemptPath(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRateLimitMiddleware_SetsRetryAfterOn429(t *testing.T) {
+	limiter := NewIPRateLimiter(rate.Limit(0), 1)
+	log := newTestLogger()
+	handler := RateLimitMiddleware(limiter, &log, okHandler)
+
+	addr := "203.0.113.55:9999"
+
+	w1 := httptest.NewRecorder()
+	handler.ServeHTTP(w1, newRequest(addr))
+	if w1.Code != http.StatusOK {
+		t.Fatalf("first request: expected 200, got %d", w1.Code)
+	}
+
+	w2 := httptest.NewRecorder()
+	handler.ServeHTTP(w2, newRequest(addr))
+	if w2.Code != http.StatusTooManyRequests {
+		t.Fatalf("second request: expected 429, got %d", w2.Code)
+	}
+	if got := w2.Header().Get("Retry-After"); got != "1" {
+		t.Errorf("expected Retry-After header '1', got %q", got)
+	}
+}
+
+func TestRateLimitPathsMiddleware_OnlyLimitsTargetPrefixes(t *testing.T) {
+	limiter := NewIPRateLimiter(rate.Limit(0), 2)
+	log := newTestLogger()
+	handler := RateLimitPathsMiddleware(limiter, &log, okHandler, "/v1/api/auth/", "/v1/recaptcha")
+
+	addr := "203.0.113.77:9999"
+
+	// Non-matching paths (static assets, images, homepage) are never throttled by the path limiter.
+	for i := range 20 {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/media/gofpsynth/fuzz-buck-preview.webp", nil)
+		r.RemoteAddr = addr
+		handler.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("non-target request %d: expected 200, got %d", i+1, w.Code)
+		}
+	}
+
+	// Target paths share the strict limiter and fail with 429 once burst (2) is exhausted.
+	targetPaths := []string{"/v1/api/auth/admin/challenge", "/v1/api/auth/admin/password", "/v1/recaptcha"}
+	for i, path := range targetPaths {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPost, path, nil)
+		r.RemoteAddr = addr
+		handler.ServeHTTP(w, r)
+		want := http.StatusOK
+		if i == 2 {
+			want = http.StatusTooManyRequests
+		}
+		if w.Code != want {
+			t.Errorf("target request %d (%s): expected %d, got %d", i+1, path, want, w.Code)
+		}
+	}
+
+	// Loopback addresses remain exempt on target paths.
+	for i := range 5 {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPost, "/v1/api/auth/admin/password", nil)
+		r.RemoteAddr = "127.0.0.1:54321"
+		handler.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Errorf("loopback target request %d: expected 200, got %d", i+1, w.Code)
+		}
+	}
+}
+
+func TestIPRateLimiter_ConcurrentGetLimiterReturnsSameInstance(t *testing.T) {
+	ipLimiter := NewIPRateLimiter(rate.Limit(10), 10)
+	const workers = 32
+	results := make([]*rate.Limiter, workers)
+
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for idx := range workers {
+		go func(i int) {
+			defer wg.Done()
+			results[i] = ipLimiter.GetLimiter("198.51.100.10")
+		}(idx)
+	}
+	wg.Wait()
+
+	for idx := 1; idx < workers; idx++ {
+		if results[idx] != results[0] {
+			t.Fatalf("expected identical limiter instance for concurrent callers, mismatch at index %d", idx)
+		}
 	}
 }

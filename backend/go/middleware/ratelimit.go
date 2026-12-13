@@ -34,6 +34,10 @@ func (i *IPRateLimiter) AddIP(ip string) *rate.Limiter {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
+	if limiter, exists := i.ips[ip]; exists {
+		return limiter
+	}
+
 	limiter := rate.NewLimiter(i.r, i.b)
 	i.ips[ip] = limiter
 	return limiter
@@ -53,6 +57,22 @@ func (i *IPRateLimiter) GetLimiter(ip string) *rate.Limiter {
 	return limiter
 }
 
+func extractClientIP(r *http.Request) string {
+	ip := auth.GetClientIpAddr(r)
+
+	// Strip port if present (r.RemoteAddr is "IP:port").
+	if host, _, err := net.SplitHostPort(ip); err == nil {
+		ip = host
+	}
+
+	return ip
+}
+
+func isLoopbackIP(ip string) bool {
+	parsed := net.ParseIP(ip)
+	return parsed != nil && parsed.IsLoopback()
+}
+
 // RateLimitMiddleware is an HTTP middleware that applies rate limiting based on the client's IP address.
 // Paths in exemptPrefixes bypass rate limiting (e.g. Grafana proxy which makes many internal requests).
 // Loopback addresses (127.0.0.1, ::1) are always exempt — they cannot originate from the internet
@@ -66,16 +86,9 @@ func RateLimitMiddleware(limiter *IPRateLimiter, log *zerolog.Logger, next http.
 			}
 		}
 
-		ip := auth.GetClientIpAddr(r)
-
-		// Strip port if present (r.RemoteAddr is "IP:port").
-		host, _, err := net.SplitHostPort(ip)
-		if err == nil {
-			ip = host
-		}
-
-		if parsed := net.ParseIP(ip); parsed != nil && parsed.IsLoopback() {
-			log.Debug().Str("ip", ip).Msg("Rate limiting skipped for loopback address")
+		ip := extractClientIP(r)
+		if isLoopbackIP(ip) {
+			log.Debug().Str("ip", ip).Str("path", r.URL.Path).Msg("Rate limiting skipped for loopback address")
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -83,7 +96,53 @@ func RateLimitMiddleware(limiter *IPRateLimiter, log *zerolog.Logger, next http.
 		limiterForIP := limiter.GetLimiter(ip)
 
 		if !limiterForIP.Allow() {
-			log.Warn().Str("ip", ip).Msg("Rate limit exceeded")
+			log.Warn().
+				Str("ip", ip).
+				Str("method", r.Method).
+				Str("path", r.URL.Path).
+				Msg("Rate limit exceeded")
+			w.Header().Set("Retry-After", "1")
+			http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// RateLimitPathsMiddleware applies a dedicated rate limiter only to requests whose path
+// starts with one of targetPrefixes (for example, strict throttling on auth endpoints).
+// Loopback addresses (127.0.0.1, ::1) are always exempt.
+func RateLimitPathsMiddleware(limiter *IPRateLimiter, log *zerolog.Logger, next http.Handler, targetPrefixes ...string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		matched := false
+		for _, prefix := range targetPrefixes {
+			if strings.HasPrefix(r.URL.Path, prefix) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		ip := extractClientIP(r)
+		if isLoopbackIP(ip) {
+			log.Debug().Str("ip", ip).Str("path", r.URL.Path).Msg("Path rate limiting skipped for loopback address")
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		limiterForIP := limiter.GetLimiter(ip)
+
+		if !limiterForIP.Allow() {
+			log.Warn().
+				Str("ip", ip).
+				Str("method", r.Method).
+				Str("path", r.URL.Path).
+				Msg("Path rate limit exceeded")
+			w.Header().Set("Retry-After", "1")
 			http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
 			return
 		}

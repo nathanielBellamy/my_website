@@ -30,6 +30,33 @@ import (
 	"golang.org/x/time/rate"
 )
 
+const (
+	localhostRateLimit = rate.Limit(1000)
+	localhostRateBurst = 5000
+	prodRateLimit      = rate.Limit(30)
+	prodRateBurst      = 100
+	prodAuthRateLimit  = rate.Limit(5)
+	prodAuthRateBurst  = 10
+)
+
+func newGlobalRateLimiter(mode string, log *zerolog.Logger) *middleware.IPRateLimiter {
+	if env.IsLocalhost(mode) {
+		log.Info().Msg("Localhost mode: using permissive global rate limit (1000 req/s, burst 5000)")
+		return middleware.NewIPRateLimiter(localhostRateLimit, localhostRateBurst)
+	}
+	log.Info().Msg("Production mode: enforcing global rate limit (30 req/s, burst 100)")
+	return middleware.NewIPRateLimiter(prodRateLimit, prodRateBurst)
+}
+
+func newAuthRateLimiter(mode string, log *zerolog.Logger) *middleware.IPRateLimiter {
+	if env.IsLocalhost(mode) {
+		log.Info().Msg("Localhost mode: using permissive auth rate limit (1000 req/s, burst 5000)")
+		return middleware.NewIPRateLimiter(localhostRateLimit, localhostRateBurst)
+	}
+	log.Info().Msg("Production mode: enforcing strict auth rate limit (5 req/s, burst 10)")
+	return middleware.NewIPRateLimiter(prodAuthRateLimit, prodAuthRateBurst)
+}
+
 // MODE=<mode> ./main
 func main() {
 	startAt := time.Now()
@@ -97,19 +124,15 @@ func main() {
 
 	hostRouter := SetupRoutes(&cookieJar, &log, feedPool, wasmPool, pgAdapter, startAt)
 
-	// Setup Global Rate Limiter.
+	// Setup Rate Limiters.
 	// In localhost/CI mode, use a very permissive limit so development and automated test
 	// traffic is never throttled (Docker NAT means all host traffic arrives from the bridge
 	// gateway IP, not 127.0.0.1, so loopback exemptions cannot help here).
-	// In all other modes, enforce a strict 5 req/sec per IP with a burst of 10.
-	var limiter *middleware.IPRateLimiter
-	if env.IsLocalhost(mode) {
-		log.Info().Msg("Localhost mode: using permissive rate limit (1000 req/s, burst 5000)")
-		limiter = middleware.NewIPRateLimiter(rate.Limit(1000), 5000)
-	} else {
-		log.Info().Msg("Production mode: enforcing rate limit (5 req/s, burst 10)")
-		limiter = middleware.NewIPRateLimiter(rate.Limit(5), 10)
-	}
+	// In production, allow a generous burst (100) for initial cold page loads / hard refreshes
+	// (HTML + modulepreload JS chunks + CSS + images), while enforcing a strict 5 req/s burst 10
+	// specifically on authentication endpoints.
+	globalLimiter := newGlobalRateLimiter(mode, &log)
+	authLimiter := newAuthRateLimiter(mode, &log)
 
 	nrApp := monitoring.NewRelicApp(&log, "my_website_backend", cfg.NewRelicLicenseKey)
 	if nrApp != nil {
@@ -117,9 +140,13 @@ func main() {
 		log = log.Hook(hook)
 	}
 
+	handler := monitoring.NewRelicMiddleware(nrApp, &log, hostRouter)
+	handler = middleware.RateLimitPathsMiddleware(authLimiter, &log, handler, "/v1/api/auth/", "/v1/recaptcha")
+	handler = middleware.RateLimitMiddleware(globalLimiter, &log, handler, "/grafana/")
+
 	server := &http.Server{
 		Addr:         ":8080",
-		Handler:      middleware.RateLimitMiddleware(limiter, &log, monitoring.NewRelicMiddleware(nrApp, &log, hostRouter), "/grafana/"),
+		Handler:      handler,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 	}

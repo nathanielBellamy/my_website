@@ -12,6 +12,7 @@ import (
 	"github.com/nathanielBellamy/my_website/backend/go/auth"
 	appLogs "github.com/nathanielBellamy/my_website/backend/go/logs"
 	"github.com/nathanielBellamy/my_website/backend/go/marketing"
+	"github.com/nathanielBellamy/my_website/backend/go/middleware"
 	"github.com/nathanielBellamy/my_website/backend/go/models"
 	"github.com/nathanielBellamy/my_website/backend/go/monitoring"
 	"github.com/nathanielBellamy/my_website/backend/go/testutils"
@@ -98,4 +99,63 @@ func TestSetupBaseRoutes_MarketingBlogPosts(t *testing.T) {
 	}
 
 	t.Logf("Log output:\n%s", mockLogOutput.Buf.String())
+}
+
+func TestProductionRateLimiters_AllowColdHomepageLoadAndThrottleAuth(t *testing.T) {
+	log := zerolog.Nop()
+	globalLimiter := newGlobalRateLimiter("production", &log)
+	authLimiter := newAuthRateLimiter("production", &log)
+
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	handler := middleware.RateLimitPathsMiddleware(authLimiter, &log, ok, "/v1/api/auth/", "/v1/recaptcha")
+	handler = middleware.RateLimitMiddleware(globalLimiter, &log, handler, "/grafana/")
+
+	clientAddr := "203.0.113.99:44321"
+
+	// Simulate a cold homepage load / hard refresh: index.html + favicon + CSS + JS chunks + 4 preview images.
+	homepageAssets := []string{
+		"/",
+		"/favicon.svg",
+		"/styles-MKCV3F6S.css",
+		"/chunk-6CD4PZC2.js",
+		"/chunk-FPSIP2SD.js",
+		"/chunk-SPOXWXKA.js",
+		"/chunk-6PUQE2OI.js",
+		"/chunk-HI2W7RYM.js",
+		"/polyfills-5CFQRCPP.js",
+		"/scripts-V2QZVQAA.js",
+		"/main-UHK6OIYF.js",
+		"/media/gofpsynth/fuzz-buck-preview.webp",
+		"/media/gofpsynth/gnomerheim-preview.webp",
+		"/media/gofpsynth/formula-drum-preview.webp",
+		"/media/gofpsynth/midi-ranger-preview.webp",
+	}
+
+	for _, asset := range homepageAssets {
+		req := httptest.NewRequest(http.MethodGet, asset, nil)
+		req.RemoteAddr = clientAddr
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("cold load asset %s: expected 200, got %d", asset, rr.Code)
+		}
+	}
+
+	// Auth endpoints remain strictly rate-limited (burst of 10 in production).
+	authAddr := "203.0.113.100:44321"
+	for i := range prodAuthRateBurst + 1 {
+		req := httptest.NewRequest(http.MethodPost, "/v1/api/auth/admin/password", nil)
+		req.RemoteAddr = authAddr
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		want := http.StatusOK
+		if i == prodAuthRateBurst {
+			want = http.StatusTooManyRequests
+		}
+		if rr.Code != want {
+			t.Fatalf("auth request %d: expected %d, got %d", i+1, want, rr.Code)
+		}
+	}
 }
