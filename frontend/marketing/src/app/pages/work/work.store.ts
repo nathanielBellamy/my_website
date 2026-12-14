@@ -28,17 +28,14 @@ export const WorkStore = signalStore(
 
       const pageSize = 6;
 
-      patchState(store, { loading: true });
+      patchState(store, { loading: true, error: null });
       try {
         const newContent: WorkContent[] = await workService.getAll(store.page(), pageSize);
-
-        if (newContent.length < pageSize) {
-          patchState(store, { allLoaded: true });
-        }
 
         patchState(store, {
           content: [...store.content(), ...newContent],
           page: store.page() + 1,
+          allLoaded: newContent.length < pageSize,
           loading: false,
           error: null,
         });

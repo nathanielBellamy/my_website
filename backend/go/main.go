@@ -108,6 +108,17 @@ func main() {
 			Msg("Error creating DB client")
 	}
 
+	dbOpts := dbClient.Options()
+	log.Info().
+		Int("poolSize", dbOpts.PoolSize).
+		Int("minIdleConns", dbOpts.MinIdleConns).
+		Dur("idleTimeout", dbOpts.IdleTimeout).
+		Dur("maxConnAge", dbOpts.MaxConnAge).
+		Int("maxRetries", dbOpts.MaxRetries).
+		Dur("minRetryBackoff", dbOpts.MinRetryBackoff).
+		Dur("maxRetryBackoff", dbOpts.MaxRetryBackoff).
+		Msg("DB client initialized")
+
 	orm.RegisterTable((*models.BlogPostTag)(nil))
 
 	cookieJar := cmap.New[auth.Cookie]()

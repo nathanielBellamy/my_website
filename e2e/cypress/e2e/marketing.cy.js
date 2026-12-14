@@ -71,4 +71,31 @@ describe('Marketing App', () => {
     cy.get('[data-testid="navbar-github"]').should('have.attr', 'href').and('include', 'github.com')
     cy.get('[data-testid="navbar-mailto"]').should('have.attr', 'href').and('include', 'mailto:')
   })
+
+  it('recovers from a transient 503 while showing Loading... without flashing an error', () => {
+    let attempts = 0
+    cy.intercept('GET', '/v1/api/marketing/work*', (req) => {
+      attempts += 1
+      if (attempts === 1) {
+        req.reply({
+          statusCode: 503,
+          body: 'Service Unavailable',
+        })
+        return
+      }
+      req.continue()
+    }).as('getWork')
+
+    cy.get('[data-testid="nav-work"]').click()
+    cy.url({ timeout: 10000 }).should('include', '/work')
+    cy.get('[data-testid="work-header"]').should('be.visible')
+
+    cy.wait('@getWork').its('response.statusCode').should('eq', 503)
+    cy.get('[data-testid="loading-indicator"]').should('be.visible')
+    cy.get('[data-testid="content-load-error"]').should('not.exist')
+
+    cy.wait('@getWork').its('response.statusCode').should('eq', 200)
+    cy.get('[data-testid="content-load-error"]').should('not.exist')
+    cy.get('[data-testid="loading-indicator"]').should('not.exist')
+  })
 })

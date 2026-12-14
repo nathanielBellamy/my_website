@@ -3,21 +3,43 @@
     <div class="w-full">
       <ng-container
         [ngTemplateOutlet]="itemTemplate()"
-        [ngTemplateOutletContext]="{ $implicit: item, index: $index }"
-      ></ng-container>
+        [ngTemplateOutletContext]="{ $implicit: item, index: $index }">
+      </ng-container>
     </div>
   }
 
-  <div #sentinel class="sentinel h-4 w-full"></div>
+  <div
+    #sentinel
+    class="sentinel h-4 w-full">
+  </div>
 
   @if (loading()) {
-    <div class="loading-indicator" role="status">Loading...</div>
+    <div
+      class="loading-indicator"
+      data-testid="loading-indicator"
+      role="status"
+      aria-live="polite">
+      Loading...
+    </div>
   } @else if (error()) {
-    <div class="text-center" role="alert">
-      <p>Couldn’t load this content.</p>
-      <button class="text-link mt-2" (click)="scrolled.emit()">Try again</button>
+    <div
+      class="text-center"
+      data-testid="content-load-error"
+      role="alert">
+      <p>
+        Couldn’t load this content.
+      </p>
+      <button
+        type="button"
+        data-testid="retry-load-btn"
+        class="text-link mt-2"
+        (click)="onRetry()">
+        Try again
+      </button>
     </div>
   } @else if (allLoaded() && !items().length) {
-    <p class="text-center">No entries to show.</p>
+    <p class="text-center">
+      No entries to show.
+    </p>
   }
 </div>

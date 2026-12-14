@@ -26,15 +26,15 @@ export const AboutStore = signalStore(
     async loadMore() {
       if (store.loading() || store.allLoaded()) return;
 
-      patchState(store, { loading: true });
+      const pageSize = 10;
+
+      patchState(store, { loading: true, error: null });
       try {
-        const newContent = await aboutService.getAll(store.page(), 10);
-        if (newContent.length < 10) {
-          patchState(store, { allLoaded: true });
-        }
+        const newContent = await aboutService.getAll(store.page(), pageSize);
         patchState(store, {
           content: [...store.content(), ...newContent],
           page: store.page() + 1,
+          allLoaded: newContent.length < pageSize,
           loading: false,
           error: null,
         });
