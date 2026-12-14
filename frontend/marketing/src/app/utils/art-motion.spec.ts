@@ -69,6 +69,28 @@ describe('interactive artwork', () => {
     expect(svg.innerHTML).toBe(rest);
   });
 
+  it('ignores pointer movement outside wave bounds and settles back to rest when leaving them', async () => {
+    const { container: host } = await render(WaveComponent);
+    const svg = host.querySelector('svg')!;
+    const rest = svg.innerHTML;
+    const mouse = pointer(host, host);
+
+    // Left of host bounds (0..400): stays completely still.
+    mouse.move(-40);
+    expect(mouse.frames.size).toBe(0);
+    expect(svg.innerHTML).toBe(rest);
+
+    // Inside host bounds: animates strands.
+    mouse.move(200);
+    mouse.settle();
+    expect(svg.innerHTML).not.toBe(rest);
+
+    // Moving back outside host bounds eases strands back to rest.
+    mouse.move(-10);
+    mouse.settle();
+    expect(svg.innerHTML).toBe(rest);
+  });
+
   const cards = (['about', 'blog', 'groovejr', 'work'] as const).flatMap(section =>
     [0, 1, 2, 3, 4].map(index => ({ section, index })));
 

@@ -113,12 +113,19 @@ export class WaveComponent {
   readonly lines = this.curves.map(([start, ...points]) => `M${start}C${points.join(' ')}`);
 
   constructor() {
-    useArtMotion('section', svg => {
-      const paths = svg.querySelectorAll('g path');
-      const points = this.curves.map(subdivide);
-      return motion => paths.forEach((path, i) => {
-        path.setAttribute('d', motion.strength ? bend(points[i], i / 56, motion) : this.lines[i]);
-      });
-    });
+    useArtMotion(
+      'section',
+      svg => {
+        const paths = svg.querySelectorAll('g path');
+        const points = this.curves.map(subdivide);
+        return motion => paths.forEach((path, i) => {
+          path.setAttribute('d', motion.strength ? bend(points[i], i / 56, motion) : this.lines[i]);
+        });
+      },
+      {
+        withinHostBounds: true,
+        excludeSelector: 'app-watercolor-name',
+      }
+    );
   }
 }

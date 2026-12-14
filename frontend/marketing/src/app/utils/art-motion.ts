@@ -9,11 +9,20 @@ export interface ArtMotion {
   strength: number;
 }
 
+export interface ArtMotionOptions {
+  readonly withinHostBounds?: boolean;
+  readonly excludeSelector?: string;
+}
+
 type Draw = (motion: ArtMotion) => void;
 
 // The link or hero receives events even where copy overlaps the illustration.
 // Keep animation frames out of Angular change detection, including on long lists.
-export function useArtMotion(surface: 'a' | 'section', prepare: (svg: SVGSVGElement) => Draw) {
+export function useArtMotion(
+  surface: 'a' | 'section',
+  prepare: (svg: SVGSVGElement) => Draw,
+  options: ArtMotionOptions = {}
+) {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   const zone = inject(NgZone);
   const destroy = inject(DestroyRef);
@@ -61,8 +70,26 @@ export function useArtMotion(surface: 'a' | 'section', prepare: (svg: SVGSVGElem
 
     function move(event: PointerEvent) {
       if (event.pointerType !== 'mouse') return;
+      if (
+        options.excludeSelector &&
+        event.target instanceof Element &&
+        event.target.closest(options.excludeSelector)
+      ) {
+        leave();
+        return;
+      }
       const { left, top, width, height } = host.getBoundingClientRect();
       if (!width || !height) return;
+      if (
+        options.withinHostBounds &&
+        (event.clientX < left ||
+          event.clientX > left + width ||
+          event.clientY < top ||
+          event.clientY > top + height)
+      ) {
+        leave();
+        return;
+      }
       aimX = Math.max(-1, Math.min(1, 2 * (event.clientX - left) / width - 1));
       aimY = Math.max(-1, Math.min(1, 2 * (event.clientY - top) / height - 1));
       if (!active) {
