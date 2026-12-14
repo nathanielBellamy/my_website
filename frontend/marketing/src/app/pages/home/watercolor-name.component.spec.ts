@@ -135,6 +135,12 @@ describe('WatercolorNameComponent', () => {
     const [, burstSplats] = engine.step.mock.calls[1];
     expect(burstSplats).toHaveLength(3);
 
+    // Desktop pen pointers also paint drops.
+    surface.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'pen', clientX: 280, clientY: 45 }));
+    flushFrames(1);
+    const [, penSplats] = engine.step.mock.calls[2];
+    expect(penSplats).toHaveLength(3);
+
     // Disabling motion tears down GPU resources and restores plain white HTML text.
     media.matches = false;
     media.dispatchEvent(new Event('change'));

@@ -30,7 +30,7 @@ struct FrameUniforms {
 struct SplatData {
   posVel: vec4<f32>,    // x, y, dx, dy
   absorbRad: vec4<f32>, // absorbR, absorbG, absorbB, radius
-  meta: vec4<f32>,      // strength, 0, 0, 0
+  params: vec4<f32>,    // strength, 0, 0, 0
 };
 
 struct SplatBatch {
@@ -69,7 +69,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let falloff = exp(-dot(diff, diff) / (r * r));
     // Add directional brush push plus a subtle swirling cross-kick so slow hovers bloom.
     let perp = vec2<f32>(-diff.y, diff.x);
-    let swirl = perp * (falloff * s.meta.x * 1.35);
+    let swirl = perp * (falloff * s.params.x * 1.35);
     vel = vel + s.posVel.zw * falloff + swirl;
   }
 
@@ -109,7 +109,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Soft watercolor drop profile with a gentle wet halo.
     let core = exp(-dist2 / (r * r));
     let halo = exp(-dist2 / (r * r * 2.6)) * 0.28;
-    let drop = (core + halo) * s.meta.x;
+    let drop = (core + halo) * s.params.x;
     dye = vec4<f32>(dye.rgb + s.absorbRad.xyz * drop, min(dye.a + drop * 0.75, 1.5));
   }
 
@@ -353,19 +353,19 @@ fn vsMain(@builtin(vertex_index) idx: u32) -> VsOut {
 @group(0) @binding(4) var maskTex: texture_2d<f32>;
 
 @fragment
-fn fsMain(in: VsOut) -> @location(0) vec4<f32> {
-  let maskAlpha = textureSampleLevel(maskTex, linSampler, in.uv, 0.0).a;
+fn fsMain(fragIn: VsOut) -> @location(0) vec4<f32> {
+  let maskAlpha = textureSampleLevel(maskTex, linSampler, fragIn.uv, 0.0).a;
   if (maskAlpha <= 0.002) {
     return vec4<f32>(0.0, 0.0, 0.0, 0.0);
   }
 
-  let dye = max(textureSampleLevel(dyeTex, linSampler, in.uv, 0.0).rgb, vec3<f32>(0.0));
+  let dye = max(textureSampleLevel(dyeTex, linSampler, fragIn.uv, 0.0).rgb, vec3<f32>(0.0));
   let dx = vec2<f32>(frame.grid.z, 0.0);
   let dy = vec2<f32>(0.0, frame.grid.w);
-  let dL = textureSampleLevel(dyeTex, linSampler, clamp(in.uv - dx, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
-  let dR = textureSampleLevel(dyeTex, linSampler, clamp(in.uv + dx, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
-  let dT = textureSampleLevel(dyeTex, linSampler, clamp(in.uv - dy, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
-  let dB = textureSampleLevel(dyeTex, linSampler, clamp(in.uv + dy, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  let dL = textureSampleLevel(dyeTex, linSampler, clamp(fragIn.uv - dx, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  let dR = textureSampleLevel(dyeTex, linSampler, clamp(fragIn.uv + dx, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  let dT = textureSampleLevel(dyeTex, linSampler, clamp(fragIn.uv - dy, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  let dB = textureSampleLevel(dyeTex, linSampler, clamp(fragIn.uv + dy, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
 
   // Wet-edge pigment pooling along spreading watercolor fronts.
   let gradMag = length(dR - dL) + length(dB - dT);
@@ -378,7 +378,7 @@ fn fsMain(in: VsOut) -> @location(0) vec4<f32> {
   color = max(color, vec3<f32>(0.18, 0.21, 0.27));
 
   // Subtle liquid sheen driven by flow speed.
-  let vel = textureSampleLevel(velTex, linSampler, in.uv, 0.0).xy;
+  let vel = textureSampleLevel(velTex, linSampler, fragIn.uv, 0.0).xy;
   let sheen = clamp(length(vel) * 0.018, 0.0, 0.08);
   color = min(color + vec3<f32>(sheen), vec3<f32>(1.0));
 
@@ -409,15 +409,11 @@ export async function createWebGPUEngine(
       return null;
     }
 
-    const context = canvas.getContext('webgpu') as unknown as GPUCanvasContextLike | null;
-    if (!context) {
-      device.destroy();
-      return null;
-    }
-
     const format = gpu.getPreferredCanvasFormat();
-    context.configure({ device, format, alphaMode: 'premultiplied' });
 
+    // Validate shaders, textures, and pipelines BEFORE calling canvas.getContext('webgpu').
+    // Per the HTML Canvas spec, getContext('webgpu') permanently locks the canvas to WebGPU,
+    // which would prevent a WebGL fallback on the same element if validation fails.
     device.pushErrorScope('validation');
 
     const simUsage = GPU_TEXTURE_USAGE_TEXTURE_BINDING | GPU_TEXTURE_USAGE_STORAGE_BINDING;
@@ -496,9 +492,20 @@ export async function createWebGPUEngine(
 
     const validationError = await device.popErrorScope();
     if (validationError) {
+      console.warn(
+        '[watercolor] WebGPU validation failed, falling back to WebGL:',
+        validationError.message
+      );
       device.destroy();
       return null;
     }
+
+    const context = canvas.getContext('webgpu') as unknown as GPUCanvasContextLike | null;
+    if (!context) {
+      device.destroy();
+      return null;
+    }
+    context.configure({ device, format, alphaMode: 'premultiplied' });
 
     const gpuDevice = device;
     const wgX = Math.ceil(simWidth / WORKGROUP_SIZE);
@@ -774,7 +781,8 @@ export async function createWebGPUEngine(
         gpuDevice.destroy();
       },
     };
-  } catch {
+  } catch (error) {
+    console.warn('[watercolor] WebGPU initialization failed, falling back to WebGL:', error);
     device?.destroy();
     return null;
   }

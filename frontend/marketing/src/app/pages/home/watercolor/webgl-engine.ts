@@ -287,7 +287,7 @@ export function createWebGLEngine(
     }
   }
 
-  if (!gl || !internalFormat) {
+  if (!gl) {
     backend = FluidBackend.WebGL1;
     gl = canvas.getContext('webgl', attrs);
     if (!gl) {
@@ -300,6 +300,8 @@ export function createWebGLEngine(
     }
     internalFormat = gl.RGBA;
     texType = halfFloat.HALF_FLOAT_OES;
+  } else if (!internalFormat) {
+    return null;
   }
 
   const ctx = gl;

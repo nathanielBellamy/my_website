@@ -177,7 +177,7 @@ export class WatercolorNameComponent {
     };
 
     const onPointerEnter = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || !engine) {
+      if (event.pointerType === 'touch' || !engine) {
         return;
       }
       const pos = normalizedPointer(event);
@@ -195,7 +195,7 @@ export class WatercolorNameComponent {
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || !engine) {
+      if (event.pointerType === 'touch' || !engine) {
         return;
       }
       const pos = normalizedPointer(event);
@@ -240,7 +240,7 @@ export class WatercolorNameComponent {
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || !engine) {
+      if (event.pointerType === 'touch' || !engine) {
         return;
       }
       const pos = normalizedPointer(event);
