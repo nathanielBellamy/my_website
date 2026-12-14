@@ -1,11 +1,12 @@
 import { Component, OnDestroy, signal, ViewChild, ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { instruments, mediaPath } from '../gofpsynth/instruments';
+import { WatercolorNameComponent } from './watercolor-name.component';
 import { WaveComponent } from './wave.component';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, WaveComponent],
+  imports: [RouterLink, WaveComponent, WatercolorNameComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
 })

@@ -1,6 +1,11 @@
 <nav id="nav-bar" class="wrap" aria-label="Main Navigation">
-  <a class="brand" routerLink="/" (click)="isOpen.set(false)" aria-label="Nate Schieber home">
-    <img src="favicon.svg" width="36" height="36" alt="">
+  <a
+    class="brand"
+    routerLink="/"
+    data-testid="navbar-brand"
+    (click)="isOpen.set(false)"
+    aria-label="Nate Schieber home">
+    <app-brand-logo data-testid="navbar-brand-logo" />
     <span>Nate</span>
   </a>
   <div class="links">

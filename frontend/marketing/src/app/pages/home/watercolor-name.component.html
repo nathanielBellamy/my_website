@@ -1,0 +1,18 @@
+<span
+  #layer
+  class="watercolor-layer"
+  [class.ready]="ready()"
+  [attr.data-backend]="backend() ?? ''"
+  data-testid="watercolor-name-surface">
+  <span
+    #label
+    class="watercolor-text">
+    {{ text() }}
+  </span>
+  <canvas
+    #canvas
+    class="watercolor-canvas"
+    data-testid="watercolor-name-canvas"
+    aria-hidden="true">
+  </canvas>
+</span>

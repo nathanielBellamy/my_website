@@ -8,6 +8,8 @@ describe('Marketing App', () => {
   it('should display the home page with the correct title', () => {
     cy.get('[data-testid="hero-heading"]').contains('Nate')
     cy.get('[data-testid="hero-heading"]').contains('Schieber')
+    cy.get('[data-testid="watercolor-name-surface"]').should('be.visible')
+    cy.get('[data-testid="navbar-brand-logo"] svg line').should('have.length', 5)
   })
 
   it('opens a GoFPSynth instrument with an optional animation and audio sample', () => {

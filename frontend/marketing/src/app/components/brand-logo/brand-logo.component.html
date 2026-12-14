@@ -1,0 +1,18 @@
+<svg
+  viewBox="0 0 40 40"
+  width="36"
+  height="36"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="4"
+  stroke-linecap="round"
+  aria-hidden="true">
+  @for (bar of bars; track bar.x) {
+    <line
+      class="bar"
+      [attr.x1]="bar.x"
+      [attr.y1]="bar.y1"
+      [attr.x2]="bar.x"
+      [attr.y2]="bar.y2" />
+  }
+</svg>

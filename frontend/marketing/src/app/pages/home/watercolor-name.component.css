@@ -1,0 +1,40 @@
+:host {
+  display: inline;
+}
+
+.watercolor-layer {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+}
+
+.watercolor-text {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--color-heading-text);
+  transition: color 240ms ease;
+}
+
+.watercolor-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.watercolor-layer.ready .watercolor-text {
+  color: transparent;
+}
+
+.watercolor-layer.ready .watercolor-text::selection {
+  color: white;
+  background: #64efd04d;
+}
+
+.watercolor-layer.ready .watercolor-canvas {
+  opacity: 1;
+}

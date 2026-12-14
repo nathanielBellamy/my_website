@@ -2,7 +2,13 @@
   <div class="wrap">
     <div class="intro">
       <p class="eyebrow">Software Engineer</p>
-      <h1 id="name" data-testid="hero-heading">Nate Schieber<span>.</span></h1>
+      <h1
+        id="name"
+        data-testid="hero-heading">
+        <app-watercolor-name
+          data-testid="hero-watercolor-name"
+          text="Nate Schieber" /><span>.</span>
+      </h1>
       <p class="summary">I build stuff.</p>
       <div class="actions">
         <a class="action primary" routerLink="/work">
