@@ -37,6 +37,7 @@ describe('AboutContentDetailsComponent', () => {
     });
 
     expect(await screen.findByText('Test About Title')).toBeTruthy();
+    expect(screen.getByTestId('about-details-title-watercolor-surface')).toBeTruthy();
     expect(await screen.findByText('This is test about content.')).toBeTruthy();
   });
 

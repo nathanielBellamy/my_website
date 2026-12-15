@@ -6,12 +6,19 @@ import { Title, Meta } from '@angular/platform-browser';
 import { GrooveJrService } from '../../services/groove-jr.service';
 import { GrooveJrContent } from '../../models/groove-jr.model';
 import { ScrollFadeInDirective } from '../../directives/scroll-fade-in.directive';
+import { WatercolorTextComponent } from '../../components/watercolor-text/watercolor-text.component';
 import { decodeId } from '../../utils/id-encoder';
 
 @Component({
   selector: 'app-groove-jr-content-details',
   standalone: true,
-  imports: [CommonModule, MarkdownComponent, RouterLink, ScrollFadeInDirective],
+  imports: [
+    CommonModule,
+    MarkdownComponent,
+    RouterLink,
+    ScrollFadeInDirective,
+    WatercolorTextComponent,
+  ],
   templateUrl: './groove-jr-content-details.component.html',
 })
 export class GrooveJrContentDetailsComponent implements OnInit {

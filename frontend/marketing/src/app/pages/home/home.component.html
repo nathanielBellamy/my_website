@@ -5,8 +5,9 @@
       <h1
         id="name"
         data-testid="hero-heading">
-        <app-watercolor-name
+        <app-watercolor-text
           data-testid="hero-watercolor-name"
+          testId="watercolor-name"
           text="Nate Schieber" /><span>.</span>
       </h1>
       <p class="summary">I build stuff.</p>
@@ -31,7 +32,13 @@
 <section class="wrap featured" aria-labelledby="suite">
   <p class="eyebrow">Featured project</p>
   <div class="heading">
-    <h2 id="suite"><a routerLink="/gofpsynth">GoFPSynth</a></h2>
+    <h2 id="suite">
+      <a routerLink="/gofpsynth">
+        <app-watercolor-text
+          testId="home-gofpsynth-watercolor"
+          text="GoFPSynth" />
+      </a>
+    </h2>
     <a class="text-link" routerLink="/gofpsynth">
       Explore suite
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">

@@ -1,0 +1,27 @@
+<span
+  #layer
+  class="watercolor-layer"
+  [class.ready]="ready()"
+  [attr.data-backend]="backend() ?? ''"
+  [attr.data-testid]="testId() + '-surface'">
+  <span
+    #label
+    class="watercolor-text">
+    {{ text() }}
+  </span>
+  @if (canvasParity()) {
+    <canvas
+      #canvas
+      class="watercolor-canvas"
+      [attr.data-testid]="testId() + '-canvas'"
+      aria-hidden="true">
+    </canvas>
+  } @else {
+    <canvas
+      #canvas
+      class="watercolor-canvas"
+      [attr.data-testid]="testId() + '-canvas'"
+      aria-hidden="true">
+    </canvas>
+  }
+</span>

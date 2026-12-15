@@ -1,10 +1,11 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { BrandLogoComponent } from '../brand-logo/brand-logo.component';
+import { WatercolorTextComponent } from '../watercolor-text/watercolor-text.component';
 
 @Component({
   selector: 'app-navbar',
-  imports: [RouterLink, RouterLinkActive, BrandLogoComponent],
+  imports: [RouterLink, RouterLinkActive, BrandLogoComponent, WatercolorTextComponent],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.css',
   host: {

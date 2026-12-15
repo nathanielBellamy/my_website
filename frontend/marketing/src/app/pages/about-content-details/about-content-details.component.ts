@@ -6,12 +6,19 @@ import { Title, Meta } from '@angular/platform-browser';
 import { AboutService } from '../../services/about.service';
 import { AboutContent } from '../../models/about.model';
 import { ScrollFadeInDirective } from '../../directives/scroll-fade-in.directive';
+import { WatercolorTextComponent } from '../../components/watercolor-text/watercolor-text.component';
 import { decodeId } from '../../utils/id-encoder';
 
 @Component({
   selector: 'app-about-content-details',
   standalone: true,
-  imports: [CommonModule, MarkdownComponent, RouterLink, ScrollFadeInDirective],
+  imports: [
+    CommonModule,
+    MarkdownComponent,
+    RouterLink,
+    ScrollFadeInDirective,
+    WatercolorTextComponent,
+  ],
   templateUrl: './about-content-details.component.html',
 })
 export class AboutContentDetailsComponent implements OnInit {

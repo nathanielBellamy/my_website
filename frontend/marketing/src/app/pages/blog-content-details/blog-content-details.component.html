@@ -27,8 +27,12 @@
             </span>
           }
         </div>
-        <h1 class="font-heading text-4xl md:text-5xl font-bold text-heading-text mb-4">
-          {{ post.title }}
+        <h1
+          data-testid="blog-content-details-title"
+          class="font-heading text-4xl md:text-5xl font-bold text-heading-text mb-4">
+          <app-watercolor-text
+            testId="blog-details-title-watercolor"
+            [text]="post.title" />
         </h1>
         <div class="text-body-text/60 text-sm flex items-center gap-4">
           <span itemprop="datePublished">{{ post.createdAt | date:'longDate' }}</span>

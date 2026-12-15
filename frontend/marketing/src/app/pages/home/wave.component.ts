@@ -124,7 +124,7 @@ export class WaveComponent {
       },
       {
         withinHostBounds: true,
-        excludeSelector: 'app-watercolor-name',
+        excludeSelector: 'app-watercolor-text',
       }
     );
   }

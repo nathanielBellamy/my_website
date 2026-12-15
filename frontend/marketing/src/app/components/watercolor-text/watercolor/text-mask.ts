@@ -61,15 +61,19 @@ export function rasterizeTextMask(
 
       while (node) {
         const value = node.textContent ?? '';
-        for (let i = 0; i < value.length; i++) {
-          const ch = value[i];
+        for (let i = 0; i < value.length; ) {
+          const codePoint = value.codePointAt(i);
+          const charLen = typeof codePoint === 'number' && codePoint > 0xffff ? 2 : 1;
+          const ch = value.slice(i, i + charLen);
           if (!ch.trim()) {
+            i += charLen;
             continue;
           }
           range.setStart(node, i);
-          range.setEnd(node, i + 1);
+          range.setEnd(node, i + charLen);
           const charRect = range.getClientRects()[0];
           if (!charRect || charRect.width <= 0 || charRect.height <= 0) {
+            i += charLen;
             continue;
           }
 
@@ -81,6 +85,7 @@ export function rasterizeTextMask(
 
           ctx.fillText(ch, x, y);
           drewViaRanges = true;
+          i += charLen;
         }
         node = walker.nextNode();
       }

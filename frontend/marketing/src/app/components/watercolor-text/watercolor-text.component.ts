@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   Component,
   DestroyRef,
   ElementRef,
@@ -8,9 +9,13 @@ import {
   input,
   NgZone,
   signal,
-  ViewChild,
+  viewChild,
 } from '@angular/core';
 import { rasterizeTextMask } from './watercolor/text-mask';
+import {
+  WatercolorPoolHandle,
+  WatercolorWebGLPool,
+} from './watercolor/watercolor-pool';
 import {
   FluidBackend,
   MAX_SPLATS_PER_FRAME,
@@ -38,32 +43,45 @@ export const WATERCOLOR_ENGINE_LOADER = new InjectionToken<WatercolorEngineLoade
 
 const DESKTOP_MOTION_QUERY =
   '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
+const VIEWPORT_ROOT_MARGIN = '200px 0px';
 const SIM_WIDTH = 256;
 const SETTLE_SECONDS = 12;
 
 @Component({
-  selector: 'app-watercolor-name',
+  selector: 'app-watercolor-text',
   standalone: true,
-  templateUrl: './watercolor-name.component.html',
-  styleUrl: './watercolor-name.component.css',
+  templateUrl: './watercolor-text.component.html',
+  styleUrl: './watercolor-text.component.css',
 })
-export class WatercolorNameComponent {
+export class WatercolorTextComponent {
   readonly text = input.required<string>();
+  readonly testId = input<string>('watercolor-text');
   readonly ready = signal(false);
   readonly backend = signal<FluidBackend | null>(null);
+  readonly canvasParity = signal(false);
 
-  @ViewChild('layer', { static: true }) private layerRef!: ElementRef<HTMLElement>;
-  @ViewChild('label', { static: true }) private labelRef!: ElementRef<HTMLElement>;
-  @ViewChild('canvas', { static: true }) private canvasRef!: ElementRef<HTMLCanvasElement>;
+  private readonly layerRef = viewChild.required<ElementRef<HTMLElement>>('layer');
+  private readonly labelRef = viewChild.required<ElementRef<HTMLElement>>('label');
+  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
 
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
   private readonly loadEngine = inject(WATERCOLOR_ENGINE_LOADER);
+  private readonly webglPool = inject(WatercolorWebGLPool);
+
+  private onTextRendered: (() => void) | null = null;
 
   constructor() {
     afterNextRender(() => {
       this.zone.runOutsideAngular(() => {
         this.setupDesktopLifecycle();
+      });
+    });
+
+    afterRenderEffect(() => {
+      this.text();
+      this.zone.runOutsideAngular(() => {
+        this.onTextRendered?.();
       });
     });
   }
@@ -74,18 +92,20 @@ export class WatercolorNameComponent {
       return;
     }
 
-    const layer = this.layerRef.nativeElement;
-    const label = this.labelRef.nativeElement;
-    const canvas = this.canvasRef.nativeElement;
+    const layer = this.layerRef().nativeElement;
+    const label = this.labelRef().nativeElement;
 
     let destroyed = false;
     let initStarted = false;
+    let initGeneration = 0;
+    let isInViewport = false;
     let idleHandle = 0;
     let initRafHandle = 0;
     let animFrame = 0;
     let lastTimestamp = 0;
     let engine: WatercolorEngine | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let intersectionObserver: IntersectionObserver | null = null;
 
     let isHovering = false;
     let hasPrevPointer = false;
@@ -93,7 +113,25 @@ export class WatercolorNameComponent {
     let prevY = 0;
     let colorPhase = 0;
     let settleRemaining = 0;
+    let currentRadiusScale = 1;
     const pendingSplats: WatercolorSplat[] = [];
+
+    const computeRadiusScale = (cssHeight: number): number => {
+      const style = window.getComputedStyle(label);
+      const fontSize = parseFloat(style.fontSize);
+      const parsedLineHeight = parseFloat(style.lineHeight);
+      const singleLineHeight =
+        Number.isFinite(parsedLineHeight) && parsedLineHeight > 0
+          ? parsedLineHeight
+          : Number.isFinite(fontSize) && fontSize > 0
+            ? fontSize * 1.15
+            : cssHeight;
+      if (!Number.isFinite(cssHeight) || cssHeight <= 0 || !Number.isFinite(singleLineHeight)) {
+        return 1;
+      }
+      // Keep droplets proportional to one line of text on wrapped multi-line titles.
+      return Math.max(0.32, Math.min(1, singleLineHeight / cssHeight));
+    };
 
     const scheduleFrame = () => {
       if (!animFrame && engine && !destroyed) {
@@ -122,7 +160,7 @@ export class WatercolorNameComponent {
         absorbR,
         absorbG,
         absorbB,
-        radius,
+        radius: radius * currentRadiusScale,
         strength,
       });
       settleRemaining = SETTLE_SECONDS;
@@ -161,6 +199,7 @@ export class WatercolorNameComponent {
       if (!mask) {
         return false;
       }
+      currentRadiusScale = computeRadiusScale(mask.cssHeight);
       engine.updateMask(mask.canvas, mask.pixelWidth, mask.pixelHeight);
       engine.render();
       return true;
@@ -176,14 +215,33 @@ export class WatercolorNameComponent {
       return [x, y];
     };
 
+    const poolHandle: WatercolorPoolHandle = {
+      isVisible: () => isInViewport,
+      isActive: () => isHovering || settleRemaining > 0 || pendingSplats.length > 0,
+      evict: () => {
+        teardownEngine();
+      },
+    };
+
+    const touchWebGLPool = () => {
+      if (engine && engine.backend !== FluidBackend.WebGPU) {
+        this.webglPool.touch(poolHandle);
+      }
+    };
+
     const onPointerEnter = (event: PointerEvent) => {
-      if (event.pointerType === 'touch' || !engine) {
+      if (event.pointerType === 'touch' || destroyed || !media.matches) {
+        return;
+      }
+      if (!engine) {
+        startInitNow();
         return;
       }
       const pos = normalizedPointer(event);
       if (!pos) {
         return;
       }
+      touchWebGLPool();
       isHovering = true;
       hasPrevPointer = true;
       prevX = pos[0];
@@ -247,6 +305,7 @@ export class WatercolorNameComponent {
       if (!pos) {
         return;
       }
+      touchWebGLPool();
       colorPhase += 1.15;
       // Rich radial multi-drop watercolor burst on click.
       for (let i = 0; i < 3; i++) {
@@ -272,7 +331,16 @@ export class WatercolorNameComponent {
       }
     };
 
-    const detachListeners = () => {
+    const attachPointerListeners = () => {
+      layer.addEventListener('pointerenter', onPointerEnter);
+      layer.addEventListener('pointermove', onPointerMove);
+      layer.addEventListener('pointerdown', onPointerDown);
+      layer.addEventListener('pointerleave', onPointerLeave);
+      layer.addEventListener('pointercancel', onPointerLeave);
+      window.addEventListener('blur', onPointerLeave);
+    };
+
+    const detachPointerListeners = () => {
       layer.removeEventListener('pointerenter', onPointerEnter);
       layer.removeEventListener('pointermove', onPointerMove);
       layer.removeEventListener('pointerdown', onPointerDown);
@@ -281,7 +349,8 @@ export class WatercolorNameComponent {
       window.removeEventListener('blur', onPointerLeave);
     };
 
-    const teardownSim = () => {
+    const teardownEngine = () => {
+      initGeneration += 1;
       initStarted = false;
       if (idleHandle && typeof window.cancelIdleCallback === 'function') {
         window.cancelIdleCallback(idleHandle);
@@ -301,23 +370,39 @@ export class WatercolorNameComponent {
       settleRemaining = 0;
       pendingSplats.length = 0;
 
-      detachListeners();
       resizeObserver?.disconnect();
       resizeObserver = null;
 
+      this.webglPool.unregister(poolHandle);
+      const hadEngine = engine !== null;
       engine?.destroy();
       engine = null;
 
-      if (this.ready() || this.backend() !== null) {
+      if (!destroyed && (hadEngine || this.ready() || this.backend() !== null)) {
         this.zone.run(() => {
-          this.ready.set(false);
-          this.backend.set(null);
+          if (hadEngine) {
+            this.canvasParity.update((parity) => !parity);
+          }
+          if (this.ready() || this.backend() !== null) {
+            this.ready.set(false);
+            this.backend.set(null);
+          }
         });
       }
     };
 
+    const teardownAll = () => {
+      intersectionObserver?.disconnect();
+      intersectionObserver = null;
+      isInViewport = false;
+      detachPointerListeners();
+      teardownEngine();
+    };
+
     const initializeSim = async () => {
+      const generation = initGeneration;
       if (destroyed || !media.matches) {
+        initStarted = false;
         return;
       }
 
@@ -329,12 +414,19 @@ export class WatercolorNameComponent {
         }
       }
 
-      if (destroyed || !media.matches) {
+      if (destroyed || !media.matches || generation !== initGeneration) {
+        return;
+      }
+
+      const canvas = this.canvasRef()?.nativeElement;
+      if (!canvas) {
+        initStarted = false;
         return;
       }
 
       const initialMask = rasterizeTextMask(label);
       if (!initialMask) {
+        initStarted = false;
         return;
       }
 
@@ -342,10 +434,11 @@ export class WatercolorNameComponent {
       try {
         createEngine = await this.loadEngine();
       } catch {
+        initStarted = false;
         return;
       }
 
-      if (destroyed || !media.matches) {
+      if (destroyed || !media.matches || generation !== initGeneration) {
         return;
       }
 
@@ -357,23 +450,20 @@ export class WatercolorNameComponent {
         return;
       }
 
-      if (destroyed || !media.matches) {
+      if (destroyed || !media.matches || generation !== initGeneration) {
         created.destroy();
         return;
       }
 
       engine = created;
-      if (!syncMask()) {
-        teardownSim();
-        return;
+      if (created.backend !== FluidBackend.WebGPU) {
+        this.webglPool.register(poolHandle);
       }
 
-      layer.addEventListener('pointerenter', onPointerEnter);
-      layer.addEventListener('pointermove', onPointerMove);
-      layer.addEventListener('pointerdown', onPointerDown);
-      layer.addEventListener('pointerleave', onPointerLeave);
-      layer.addEventListener('pointercancel', onPointerLeave);
-      window.addEventListener('blur', onPointerLeave);
+      if (!syncMask()) {
+        teardownEngine();
+        return;
+      }
 
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(() => {
@@ -388,8 +478,30 @@ export class WatercolorNameComponent {
       });
     };
 
+    const startInitNow = () => {
+      if (engine || destroyed || !media.matches) {
+        return;
+      }
+      if (idleHandle && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleHandle);
+        idleHandle = 0;
+        void initializeSim();
+        return;
+      }
+      if (initRafHandle) {
+        cancelAnimationFrame(initRafHandle);
+        initRafHandle = 0;
+        void initializeSim();
+        return;
+      }
+      if (!initStarted) {
+        initStarted = true;
+        void initializeSim();
+      }
+    };
+
     const scheduleInit = () => {
-      if (initStarted || destroyed || !media.matches) {
+      if (initStarted || engine || destroyed || !media.matches) {
         return;
       }
       initStarted = true;
@@ -410,12 +522,42 @@ export class WatercolorNameComponent {
       }
     };
 
-    const configure = () => {
-      if (!media.matches) {
-        teardownSim();
+    this.onTextRendered = () => {
+      if (destroyed || !media.matches) {
         return;
       }
-      scheduleInit();
+      if (engine) {
+        syncMask();
+      } else if (isInViewport && !initStarted) {
+        scheduleInit();
+      }
+    };
+
+    const configure = () => {
+      if (!media.matches) {
+        teardownAll();
+        return;
+      }
+
+      attachPointerListeners();
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        if (!intersectionObserver) {
+          intersectionObserver = new IntersectionObserver(
+            (entries) => {
+              isInViewport = entries.some((entry) => entry.isIntersecting);
+              if (isInViewport && !engine && !initStarted) {
+                scheduleInit();
+              }
+            },
+            { rootMargin: VIEWPORT_ROOT_MARGIN }
+          );
+          intersectionObserver.observe(layer);
+        }
+      } else {
+        isInViewport = true;
+        scheduleInit();
+      }
     };
 
     configure();
@@ -423,8 +565,9 @@ export class WatercolorNameComponent {
 
     this.destroyRef.onDestroy(() => {
       destroyed = true;
+      this.onTextRendered = null;
       media.removeEventListener('change', configure);
-      teardownSim();
+      teardownAll();
     });
   }
 }

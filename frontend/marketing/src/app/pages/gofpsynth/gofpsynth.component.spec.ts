@@ -9,6 +9,12 @@ describe('GoFPSynth', () => {
 
   it('links to the four instruments and hardware, with on-demand audio', async () => {
     const { container } = await setup();
+    screen.getByTestId('gofpsynth-title-watercolor-surface');
+    screen.getByTestId('gofpsynth-reaper-watercolor-surface');
+    screen.getByTestId('gofpsynth-hardware-watercolor-surface');
+    for (const id of ['fuzz-buck', 'gnomerheim', 'formula-drum', 'midi-ranger']) {
+      screen.getByTestId(`gofpsynth-${id}-watercolor-surface`);
+    }
     for (const id of ['fuzz-buck', 'gnomerheim', 'formula-drum', 'midi-ranger', 'hardware']) {
       expect(container.querySelector('a[href="/gofpsynth#' + id + '"]')).toBeTruthy();
       expect(container.querySelector('#' + id + ' audio[preload="none"]')).toBeTruthy();

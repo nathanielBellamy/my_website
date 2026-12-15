@@ -6,12 +6,19 @@ import { Title, Meta } from '@angular/platform-browser';
 import { BlogService } from '../../services/blog.service';
 import { BlogPost } from '../../models/blog-post.model';
 import { ScrollFadeInDirective } from '../../directives/scroll-fade-in.directive';
+import { WatercolorTextComponent } from '../../components/watercolor-text/watercolor-text.component';
 import { decodeId } from '../../utils/id-encoder';
 
 @Component({
   selector: 'app-blog-content-details',
   standalone: true,
-  imports: [CommonModule, MarkdownComponent, RouterLink, ScrollFadeInDirective],
+  imports: [
+    CommonModule,
+    MarkdownComponent,
+    RouterLink,
+    ScrollFadeInDirective,
+    WatercolorTextComponent,
+  ],
   templateUrl: './blog-content-details.component.html',
 })
 export class BlogContentDetailsComponent implements OnInit {

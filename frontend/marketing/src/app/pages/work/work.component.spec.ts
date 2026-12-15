@@ -43,6 +43,7 @@ describe('WorkComponent', () => {
 
   it('should call loadMore on init', () => {
     expect(loadMoreMock).toHaveBeenCalled();
+    screen.getByTestId('work-title-watercolor-surface');
   });
 
   it('should render cards based on store content', async () => {

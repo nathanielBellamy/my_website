@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/angular';
 import { provideRouter } from '@angular/router';
 import { HomeComponent } from './home.component';
-import { WATERCOLOR_ENGINE_LOADER } from './watercolor-name.component';
+import { WATERCOLOR_ENGINE_LOADER } from '../../components/watercolor-text/watercolor-text.component';
 
 describe('HomeComponent', () => {
   const originalMatchMedia = window.matchMedia;
@@ -14,6 +14,8 @@ describe('HomeComponent', () => {
   it('previews the suite without fetching audio on page load', async () => {
     const { container } = await render(HomeComponent, { providers: [provideRouter([])] });
     screen.getByTestId('hero-heading');
+    screen.getByTestId('watercolor-name-surface');
+    screen.getByTestId('home-gofpsynth-watercolor-surface');
     expect(container.querySelectorAll('article a[href^="/gofpsynth#"]')).toHaveLength(4);
     const audio = container.querySelector('audio')!;
     expect(audio.hasAttribute('src')).toBe(false);

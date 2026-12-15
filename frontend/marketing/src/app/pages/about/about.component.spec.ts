@@ -43,6 +43,7 @@ describe('AboutComponent', () => {
 
   it('should call loadMore on init', () => {
     expect(loadMoreMock).toHaveBeenCalled();
+    screen.getByTestId('about-title-watercolor-surface');
   });
 
   it('should render content based on store content', async () => {

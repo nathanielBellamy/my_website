@@ -6,11 +6,19 @@ import { EntryCardComponent } from '../../components/entry-card/entry-card.compo
 import { ScrollFadeInDirective } from '../../directives/scroll-fade-in.directive';
 import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
 import { PageComponent } from '../../components/page/page.component';
+import { WatercolorTextComponent } from '../../components/watercolor-text/watercolor-text.component';
 
 @Component({
   selector: 'app-blog',
   standalone: true,
-  imports: [CommonModule, InfiniteScrollComponent, EntryCardComponent, ScrollFadeInDirective, PageComponent],
+  imports: [
+    CommonModule,
+    InfiniteScrollComponent,
+    EntryCardComponent,
+    ScrollFadeInDirective,
+    PageComponent,
+    WatercolorTextComponent,
+  ],
   templateUrl: './blog.component.html',
   styleUrl: './blog.component.css',
 })

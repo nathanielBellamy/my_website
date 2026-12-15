@@ -2,8 +2,11 @@ import {
   FluidBackend,
   GPUBindGroupLike,
   GPUCanvasContextLike,
+  GPUComputePipelineLike,
   GPUDeviceLike,
   GPULike,
+  GPURenderPipelineLike,
+  GPUSamplerLike,
   GPUTextureLike,
   MAX_SPLATS_PER_FRAME,
   WatercolorEngine,
@@ -386,17 +389,32 @@ fn fsMain(fragIn: VsOut) -> @location(0) vec4<f32> {
 }
 `;
 
-export async function createWebGPUEngine(
-  canvas: HTMLCanvasElement,
-  simWidth: number,
-  simHeight: number
-): Promise<WatercolorEngine | null> {
-  const nav = navigator as unknown as { gpu?: GPULike };
-  const gpu = nav.gpu;
-  if (!gpu) {
-    return null;
-  }
+interface SharedWebGPURuntime {
+  readonly device: GPUDeviceLike;
+  readonly format: string;
+  readonly sampler: GPUSamplerLike;
+  readonly splatVelPipe: GPUComputePipelineLike;
+  readonly splatDyePipe: GPUComputePipelineLike;
+  readonly curlPipe: GPUComputePipelineLike;
+  readonly vorticityPipe: GPUComputePipelineLike;
+  readonly divergencePipe: GPUComputePipelineLike;
+  readonly clearPressurePipe: GPUComputePipelineLike;
+  readonly pressurePipe: GPUComputePipelineLike;
+  readonly gradientSubtractPipe: GPUComputePipelineLike;
+  readonly advectVelPipe: GPUComputePipelineLike;
+  readonly advectDyePipe: GPUComputePipelineLike;
+  readonly displayPipe: GPURenderPipelineLike;
+}
 
+let cachedGpu: GPULike | null = null;
+let sharedRuntimePromise: Promise<SharedWebGPURuntime | null> | null = null;
+
+export function resetSharedWebGPURuntime(): void {
+  cachedGpu = null;
+  sharedRuntimePromise = null;
+}
+
+async function initSharedWebGPURuntime(gpu: GPULike): Promise<SharedWebGPURuntime | null> {
   let device: GPUDeviceLike | null = null;
   try {
     const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -411,51 +429,23 @@ export async function createWebGPUEngine(
 
     const format = gpu.getPreferredCanvasFormat();
 
-    // Validate shaders, textures, and pipelines BEFORE calling canvas.getContext('webgpu').
-    // Per the HTML Canvas spec, getContext('webgpu') permanently locks the canvas to WebGPU,
-    // which would prevent a WebGL fallback on the same element if validation fails.
+    // Validate shaders, storage texture format, and pipelines BEFORE any canvas calls
+    // canvas.getContext('webgpu'). Per the HTML Canvas spec, getContext('webgpu')
+    // permanently locks the canvas to WebGPU, blocking a WebGL fallback on failure.
     device.pushErrorScope('validation');
 
-    const simUsage = GPU_TEXTURE_USAGE_TEXTURE_BINDING | GPU_TEXTURE_USAGE_STORAGE_BINDING;
-    const makeSimTex = () =>
-      device!.createTexture({
-        size: [simWidth, simHeight],
-        format: 'rgba16float',
-        usage: simUsage,
-      });
-
-    let velA = makeSimTex();
-    let velB = makeSimTex();
-    let dyeA = makeSimTex();
-    let dyeB = makeSimTex();
-    let pressureA = makeSimTex();
-    let pressureB = makeSimTex();
-    const curlTex = makeSimTex();
-    const divergenceTex = makeSimTex();
-
-    let maskTex: GPUTextureLike = device.createTexture({
+    const probeTex = device.createTexture({
       size: [1, 1],
-      format: 'rgba8unorm',
-      usage:
-        GPU_TEXTURE_USAGE_TEXTURE_BINDING |
-        GPU_TEXTURE_USAGE_COPY_DST |
-        GPU_TEXTURE_USAGE_RENDER_ATTACHMENT,
+      format: 'rgba16float',
+      usage: GPU_TEXTURE_USAGE_TEXTURE_BINDING | GPU_TEXTURE_USAGE_STORAGE_BINDING,
     });
+    probeTex.destroy();
 
     const sampler = device.createSampler({
       magFilter: 'linear',
       minFilter: 'linear',
       addressModeU: 'clamp-to-edge',
       addressModeV: 'clamp-to-edge',
-    });
-
-    const frameUniformBuf = device.createBuffer({
-      size: 48,
-      usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST,
-    });
-    const splatBatchBuf = device.createBuffer({
-      size: MAX_SPLATS_PER_FRAME * 48,
-      usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST,
     });
 
     const makeCompute = (code: string) =>
@@ -500,290 +490,405 @@ export async function createWebGPUEngine(
       return null;
     }
 
-    const context = canvas.getContext('webgpu') as unknown as GPUCanvasContextLike | null;
-    if (!context) {
-      device.destroy();
-      return null;
-    }
-    context.configure({ device, format, alphaMode: 'premultiplied' });
-
-    const gpuDevice = device;
-    const wgX = Math.ceil(simWidth / WORKGROUP_SIZE);
-    const wgY = Math.ceil(simHeight / WORKGROUP_SIZE);
-    const frameData = new Float32Array(12);
-    const splatData = new Float32Array(MAX_SPLATS_PER_FRAME * 12);
-    let aspect = simWidth / simHeight;
-    let destroyed = false;
-
-    const bind = (pipeline: { getBindGroupLayout(i: number): unknown }, entries: unknown[]): GPUBindGroupLike =>
-      gpuDevice.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries,
-      });
+    const activeDevice = device;
+    activeDevice.lost?.then(() => {
+      if (cachedGpu === gpu) {
+        resetSharedWebGPURuntime();
+      }
+    });
 
     return {
-      backend: FluidBackend.WebGPU,
-
-      updateMask(maskCanvas: HTMLCanvasElement, pixelWidth: number, pixelHeight: number) {
-        if (destroyed) return;
-        const nextWidth = Math.max(1, pixelWidth);
-        const nextHeight = Math.max(1, pixelHeight);
-        canvas.width = nextWidth;
-        canvas.height = nextHeight;
-        aspect = nextWidth / nextHeight;
-
-        maskTex.destroy();
-        maskTex = gpuDevice.createTexture({
-          size: [nextWidth, nextHeight],
-          format: 'rgba8unorm',
-          usage:
-            GPU_TEXTURE_USAGE_TEXTURE_BINDING |
-            GPU_TEXTURE_USAGE_COPY_DST |
-            GPU_TEXTURE_USAGE_RENDER_ATTACHMENT,
-        });
-        gpuDevice.queue.copyExternalImageToTexture(
-          { source: maskCanvas },
-          { texture: maskTex },
-          [nextWidth, nextHeight]
-        );
-      },
-
-      step(dt: number, splats: readonly WatercolorSplat[], isHovering: boolean) {
-        if (destroyed) return;
-        const count = Math.min(splats.length, MAX_SPLATS_PER_FRAME);
-
-        frameData[0] = simWidth;
-        frameData[1] = simHeight;
-        frameData[2] = 1 / simWidth;
-        frameData[3] = 1 / simHeight;
-        frameData[4] = dt;
-        frameData[5] = Math.pow(0.984, dt * 60);
-        frameData[6] = Math.pow(isHovering ? 0.9978 : 0.9942, dt * 60);
-        frameData[7] = 18.0;
-        frameData[8] = isHovering ? 0.045 : 0.065;
-        frameData[9] = aspect;
-        frameData[10] = count;
-        frameData[11] = 0.8;
-        gpuDevice.queue.writeBuffer(frameUniformBuf, 0, frameData);
-
-        if (count > 0) {
-          splatData.fill(0);
-          for (let i = 0; i < count; i++) {
-            const s = splats[i];
-            const offset = i * 12;
-            splatData[offset] = s.x;
-            splatData[offset + 1] = s.y;
-            splatData[offset + 2] = s.dx;
-            splatData[offset + 3] = s.dy;
-            splatData[offset + 4] = s.absorbR;
-            splatData[offset + 5] = s.absorbG;
-            splatData[offset + 6] = s.absorbB;
-            splatData[offset + 7] = s.radius;
-            splatData[offset + 8] = s.strength;
-          }
-          gpuDevice.queue.writeBuffer(splatBatchBuf, 0, splatData);
-        }
-
-        const encoder = gpuDevice.createCommandEncoder();
-        const pass = encoder.beginComputePass();
-
-        if (count > 0) {
-          pass.setPipeline(splatVelPipe);
-          pass.setBindGroup(
-            0,
-            bind(splatVelPipe, [
-              { binding: 0, resource: { buffer: frameUniformBuf } },
-              { binding: 1, resource: { buffer: splatBatchBuf } },
-              { binding: 2, resource: velA.createView() },
-              { binding: 3, resource: velB.createView() },
-            ])
-          );
-          pass.dispatchWorkgroups(wgX, wgY);
-          [velA, velB] = [velB, velA];
-
-          pass.setPipeline(splatDyePipe);
-          pass.setBindGroup(
-            0,
-            bind(splatDyePipe, [
-              { binding: 0, resource: { buffer: frameUniformBuf } },
-              { binding: 1, resource: { buffer: splatBatchBuf } },
-              { binding: 2, resource: dyeA.createView() },
-              { binding: 3, resource: dyeB.createView() },
-            ])
-          );
-          pass.dispatchWorkgroups(wgX, wgY);
-          [dyeA, dyeB] = [dyeB, dyeA];
-        }
-
-        // Curl
-        pass.setPipeline(curlPipe);
-        pass.setBindGroup(
-          0,
-          bind(curlPipe, [
-            { binding: 0, resource: { buffer: frameUniformBuf } },
-            { binding: 1, resource: velA.createView() },
-            { binding: 2, resource: curlTex.createView() },
-          ])
-        );
-        pass.dispatchWorkgroups(wgX, wgY);
-
-        // Vorticity confinement
-        pass.setPipeline(vorticityPipe);
-        pass.setBindGroup(
-          0,
-          bind(vorticityPipe, [
-            { binding: 0, resource: { buffer: frameUniformBuf } },
-            { binding: 1, resource: velA.createView() },
-            { binding: 2, resource: curlTex.createView() },
-            { binding: 3, resource: velB.createView() },
-          ])
-        );
-        pass.dispatchWorkgroups(wgX, wgY);
-        [velA, velB] = [velB, velA];
-
-        // Divergence
-        pass.setPipeline(divergencePipe);
-        pass.setBindGroup(
-          0,
-          bind(divergencePipe, [
-            { binding: 0, resource: { buffer: frameUniformBuf } },
-            { binding: 1, resource: velA.createView() },
-            { binding: 2, resource: divergenceTex.createView() },
-          ])
-        );
-        pass.dispatchWorkgroups(wgX, wgY);
-
-        // Warm-start pressure damping
-        pass.setPipeline(clearPressurePipe);
-        pass.setBindGroup(
-          0,
-          bind(clearPressurePipe, [
-            { binding: 0, resource: { buffer: frameUniformBuf } },
-            { binding: 1, resource: pressureA.createView() },
-            { binding: 2, resource: pressureB.createView() },
-          ])
-        );
-        pass.dispatchWorkgroups(wgX, wgY);
-        [pressureA, pressureB] = [pressureB, pressureA];
-
-        // Jacobi pressure projection
-        pass.setPipeline(pressurePipe);
-        for (let iter = 0; iter < PRESSURE_ITERATIONS; iter++) {
-          pass.setBindGroup(
-            0,
-            bind(pressurePipe, [
-              { binding: 0, resource: { buffer: frameUniformBuf } },
-              { binding: 1, resource: pressureA.createView() },
-              { binding: 2, resource: divergenceTex.createView() },
-              { binding: 3, resource: pressureB.createView() },
-            ])
-          );
-          pass.dispatchWorkgroups(wgX, wgY);
-          [pressureA, pressureB] = [pressureB, pressureA];
-        }
-
-        // Subtract pressure gradient
-        pass.setPipeline(gradientSubtractPipe);
-        pass.setBindGroup(
-          0,
-          bind(gradientSubtractPipe, [
-            { binding: 0, resource: { buffer: frameUniformBuf } },
-            { binding: 1, resource: velA.createView() },
-            { binding: 2, resource: pressureA.createView() },
-            { binding: 3, resource: velB.createView() },
-          ])
-        );
-        pass.dispatchWorkgroups(wgX, wgY);
-        [velA, velB] = [velB, velA];
-
-        // Advect velocity
-        pass.setPipeline(advectVelPipe);
-        pass.setBindGroup(
-          0,
-          bind(advectVelPipe, [
-            { binding: 0, resource: { buffer: frameUniformBuf } },
-            { binding: 1, resource: sampler },
-            { binding: 2, resource: velA.createView() },
-            { binding: 3, resource: velB.createView() },
-          ])
-        );
-        pass.dispatchWorkgroups(wgX, wgY);
-        [velA, velB] = [velB, velA];
-
-        // Advect & diffuse watercolor pigment
-        pass.setPipeline(advectDyePipe);
-        pass.setBindGroup(
-          0,
-          bind(advectDyePipe, [
-            { binding: 0, resource: { buffer: frameUniformBuf } },
-            { binding: 1, resource: sampler },
-            { binding: 2, resource: velA.createView() },
-            { binding: 3, resource: dyeA.createView() },
-            { binding: 4, resource: dyeB.createView() },
-          ])
-        );
-        pass.dispatchWorkgroups(wgX, wgY);
-        [dyeA, dyeB] = [dyeB, dyeA];
-
-        pass.end();
-        gpuDevice.queue.submit([encoder.finish()]);
-      },
-
-      render() {
-        if (destroyed) return;
-        frameData[0] = simWidth;
-        frameData[1] = simHeight;
-        frameData[2] = 1 / simWidth;
-        frameData[3] = 1 / simHeight;
-        gpuDevice.queue.writeBuffer(frameUniformBuf, 0, frameData);
-
-        const encoder = gpuDevice.createCommandEncoder();
-        const renderPass = encoder.beginRenderPass({
-          colorAttachments: [
-            {
-              view: context.getCurrentTexture().createView(),
-              clearValue: { r: 0, g: 0, b: 0, a: 0 },
-              loadOp: 'clear',
-              storeOp: 'store',
-            },
-          ],
-        });
-        renderPass.setPipeline(displayPipe);
-        renderPass.setBindGroup(
-          0,
-          bind(displayPipe, [
-            { binding: 0, resource: { buffer: frameUniformBuf } },
-            { binding: 1, resource: sampler },
-            { binding: 2, resource: dyeA.createView() },
-            { binding: 3, resource: velA.createView() },
-            { binding: 4, resource: maskTex.createView() },
-          ])
-        );
-        renderPass.draw(3);
-        renderPass.end();
-        gpuDevice.queue.submit([encoder.finish()]);
-      },
-
-      destroy() {
-        if (destroyed) return;
-        destroyed = true;
-        velA.destroy();
-        velB.destroy();
-        dyeA.destroy();
-        dyeB.destroy();
-        pressureA.destroy();
-        pressureB.destroy();
-        curlTex.destroy();
-        divergenceTex.destroy();
-        maskTex.destroy();
-        frameUniformBuf.destroy();
-        splatBatchBuf.destroy();
-        gpuDevice.destroy();
-      },
+      device: activeDevice,
+      format,
+      sampler,
+      splatVelPipe,
+      splatDyePipe,
+      curlPipe,
+      vorticityPipe,
+      divergencePipe,
+      clearPressurePipe,
+      pressurePipe,
+      gradientSubtractPipe,
+      advectVelPipe,
+      advectDyePipe,
+      displayPipe,
     };
   } catch (error) {
     console.warn('[watercolor] WebGPU initialization failed, falling back to WebGL:', error);
     device?.destroy();
     return null;
   }
+}
+
+function getSharedWebGPURuntime(gpu: GPULike): Promise<SharedWebGPURuntime | null> {
+  if (cachedGpu === gpu && sharedRuntimePromise) {
+    return sharedRuntimePromise;
+  }
+
+  cachedGpu = gpu;
+  sharedRuntimePromise = initSharedWebGPURuntime(gpu);
+  return sharedRuntimePromise;
+}
+
+export async function createWebGPUEngine(
+  canvas: HTMLCanvasElement,
+  simWidth: number,
+  simHeight: number
+): Promise<WatercolorEngine | null> {
+  const nav = navigator as unknown as { gpu?: GPULike };
+  const gpu = nav.gpu;
+  if (!gpu) {
+    return null;
+  }
+
+  const runtime = await getSharedWebGPURuntime(gpu);
+  if (!runtime) {
+    return null;
+  }
+
+  const context = canvas.getContext('webgpu') as unknown as GPUCanvasContextLike | null;
+  if (!context) {
+    return null;
+  }
+
+  const {
+    device: gpuDevice,
+    format,
+    sampler,
+    splatVelPipe,
+    splatDyePipe,
+    curlPipe,
+    vorticityPipe,
+    divergencePipe,
+    clearPressurePipe,
+    pressurePipe,
+    gradientSubtractPipe,
+    advectVelPipe,
+    advectDyePipe,
+    displayPipe,
+  } = runtime;
+
+  const simUsage = GPU_TEXTURE_USAGE_TEXTURE_BINDING | GPU_TEXTURE_USAGE_STORAGE_BINDING;
+  const makeSimTex = () =>
+    gpuDevice.createTexture({
+      size: [simWidth, simHeight],
+      format: 'rgba16float',
+      usage: simUsage,
+    });
+
+  let velA = makeSimTex();
+  let velB = makeSimTex();
+  let dyeA = makeSimTex();
+  let dyeB = makeSimTex();
+  let pressureA = makeSimTex();
+  let pressureB = makeSimTex();
+  const curlTex = makeSimTex();
+  const divergenceTex = makeSimTex();
+
+  let maskTex: GPUTextureLike = gpuDevice.createTexture({
+    size: [1, 1],
+    format: 'rgba8unorm',
+    usage:
+      GPU_TEXTURE_USAGE_TEXTURE_BINDING |
+      GPU_TEXTURE_USAGE_COPY_DST |
+      GPU_TEXTURE_USAGE_RENDER_ATTACHMENT,
+  });
+
+  const frameUniformBuf = gpuDevice.createBuffer({
+    size: 48,
+    usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST,
+  });
+  const splatBatchBuf = gpuDevice.createBuffer({
+    size: MAX_SPLATS_PER_FRAME * 48,
+    usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST,
+  });
+
+  const destroyInstanceResources = () => {
+    velA.destroy();
+    velB.destroy();
+    dyeA.destroy();
+    dyeB.destroy();
+    pressureA.destroy();
+    pressureB.destroy();
+    curlTex.destroy();
+    divergenceTex.destroy();
+    maskTex.destroy();
+    frameUniformBuf.destroy();
+    splatBatchBuf.destroy();
+  };
+
+  try {
+    context.configure({ device: gpuDevice, format, alphaMode: 'premultiplied' });
+  } catch (error) {
+    console.warn('[watercolor] WebGPU canvas configuration failed, falling back to WebGL:', error);
+    destroyInstanceResources();
+    return null;
+  }
+
+  const wgX = Math.ceil(simWidth / WORKGROUP_SIZE);
+  const wgY = Math.ceil(simHeight / WORKGROUP_SIZE);
+  const frameData = new Float32Array(12);
+  const splatData = new Float32Array(MAX_SPLATS_PER_FRAME * 12);
+  let aspect = simWidth / simHeight;
+  let destroyed = false;
+
+  const bind = (
+    pipeline: { getBindGroupLayout(i: number): unknown },
+    entries: unknown[]
+  ): GPUBindGroupLike =>
+    gpuDevice.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries,
+    });
+
+  return {
+    backend: FluidBackend.WebGPU,
+
+    updateMask(maskCanvas: HTMLCanvasElement, pixelWidth: number, pixelHeight: number) {
+      if (destroyed) return;
+      const nextWidth = Math.max(1, pixelWidth);
+      const nextHeight = Math.max(1, pixelHeight);
+      canvas.width = nextWidth;
+      canvas.height = nextHeight;
+      aspect = nextWidth / nextHeight;
+
+      maskTex.destroy();
+      maskTex = gpuDevice.createTexture({
+        size: [nextWidth, nextHeight],
+        format: 'rgba8unorm',
+        usage:
+          GPU_TEXTURE_USAGE_TEXTURE_BINDING |
+          GPU_TEXTURE_USAGE_COPY_DST |
+          GPU_TEXTURE_USAGE_RENDER_ATTACHMENT,
+      });
+      gpuDevice.queue.copyExternalImageToTexture(
+        { source: maskCanvas },
+        { texture: maskTex },
+        [nextWidth, nextHeight]
+      );
+    },
+
+    step(dt: number, splats: readonly WatercolorSplat[], isHovering: boolean) {
+      if (destroyed) return;
+      const count = Math.min(splats.length, MAX_SPLATS_PER_FRAME);
+
+      frameData[0] = simWidth;
+      frameData[1] = simHeight;
+      frameData[2] = 1 / simWidth;
+      frameData[3] = 1 / simHeight;
+      frameData[4] = dt;
+      frameData[5] = Math.pow(0.984, dt * 60);
+      frameData[6] = Math.pow(isHovering ? 0.9978 : 0.9942, dt * 60);
+      frameData[7] = 18.0;
+      frameData[8] = isHovering ? 0.045 : 0.065;
+      frameData[9] = aspect;
+      frameData[10] = count;
+      frameData[11] = 0.8;
+      gpuDevice.queue.writeBuffer(frameUniformBuf, 0, frameData);
+
+      if (count > 0) {
+        splatData.fill(0);
+        for (let i = 0; i < count; i++) {
+          const s = splats[i];
+          const offset = i * 12;
+          splatData[offset] = s.x;
+          splatData[offset + 1] = s.y;
+          splatData[offset + 2] = s.dx;
+          splatData[offset + 3] = s.dy;
+          splatData[offset + 4] = s.absorbR;
+          splatData[offset + 5] = s.absorbG;
+          splatData[offset + 6] = s.absorbB;
+          splatData[offset + 7] = s.radius;
+          splatData[offset + 8] = s.strength;
+        }
+        gpuDevice.queue.writeBuffer(splatBatchBuf, 0, splatData);
+      }
+
+      const encoder = gpuDevice.createCommandEncoder();
+      const pass = encoder.beginComputePass();
+
+      if (count > 0) {
+        pass.setPipeline(splatVelPipe);
+        pass.setBindGroup(
+          0,
+          bind(splatVelPipe, [
+            { binding: 0, resource: { buffer: frameUniformBuf } },
+            { binding: 1, resource: { buffer: splatBatchBuf } },
+            { binding: 2, resource: velA.createView() },
+            { binding: 3, resource: velB.createView() },
+          ])
+        );
+        pass.dispatchWorkgroups(wgX, wgY);
+        [velA, velB] = [velB, velA];
+
+        pass.setPipeline(splatDyePipe);
+        pass.setBindGroup(
+          0,
+          bind(splatDyePipe, [
+            { binding: 0, resource: { buffer: frameUniformBuf } },
+            { binding: 1, resource: { buffer: splatBatchBuf } },
+            { binding: 2, resource: dyeA.createView() },
+            { binding: 3, resource: dyeB.createView() },
+          ])
+        );
+        pass.dispatchWorkgroups(wgX, wgY);
+        [dyeA, dyeB] = [dyeB, dyeA];
+      }
+
+      // Curl
+      pass.setPipeline(curlPipe);
+      pass.setBindGroup(
+        0,
+        bind(curlPipe, [
+          { binding: 0, resource: { buffer: frameUniformBuf } },
+          { binding: 1, resource: velA.createView() },
+          { binding: 2, resource: curlTex.createView() },
+        ])
+      );
+      pass.dispatchWorkgroups(wgX, wgY);
+
+      // Vorticity confinement
+      pass.setPipeline(vorticityPipe);
+      pass.setBindGroup(
+        0,
+        bind(vorticityPipe, [
+          { binding: 0, resource: { buffer: frameUniformBuf } },
+          { binding: 1, resource: velA.createView() },
+          { binding: 2, resource: curlTex.createView() },
+          { binding: 3, resource: velB.createView() },
+        ])
+      );
+      pass.dispatchWorkgroups(wgX, wgY);
+      [velA, velB] = [velB, velA];
+
+      // Divergence
+      pass.setPipeline(divergencePipe);
+      pass.setBindGroup(
+        0,
+        bind(divergencePipe, [
+          { binding: 0, resource: { buffer: frameUniformBuf } },
+          { binding: 1, resource: velA.createView() },
+          { binding: 2, resource: divergenceTex.createView() },
+        ])
+      );
+      pass.dispatchWorkgroups(wgX, wgY);
+
+      // Warm-start pressure damping
+      pass.setPipeline(clearPressurePipe);
+      pass.setBindGroup(
+        0,
+        bind(clearPressurePipe, [
+          { binding: 0, resource: { buffer: frameUniformBuf } },
+          { binding: 1, resource: pressureA.createView() },
+          { binding: 2, resource: pressureB.createView() },
+        ])
+      );
+      pass.dispatchWorkgroups(wgX, wgY);
+      [pressureA, pressureB] = [pressureB, pressureA];
+
+      // Jacobi pressure projection
+      pass.setPipeline(pressurePipe);
+      for (let iter = 0; iter < PRESSURE_ITERATIONS; iter++) {
+        pass.setBindGroup(
+          0,
+          bind(pressurePipe, [
+            { binding: 0, resource: { buffer: frameUniformBuf } },
+            { binding: 1, resource: pressureA.createView() },
+            { binding: 2, resource: divergenceTex.createView() },
+            { binding: 3, resource: pressureB.createView() },
+          ])
+        );
+        pass.dispatchWorkgroups(wgX, wgY);
+        [pressureA, pressureB] = [pressureB, pressureA];
+      }
+
+      // Subtract pressure gradient
+      pass.setPipeline(gradientSubtractPipe);
+      pass.setBindGroup(
+        0,
+        bind(gradientSubtractPipe, [
+          { binding: 0, resource: { buffer: frameUniformBuf } },
+          { binding: 1, resource: velA.createView() },
+          { binding: 2, resource: pressureA.createView() },
+          { binding: 3, resource: velB.createView() },
+        ])
+      );
+      pass.dispatchWorkgroups(wgX, wgY);
+      [velA, velB] = [velB, velA];
+
+      // Advect velocity
+      pass.setPipeline(advectVelPipe);
+      pass.setBindGroup(
+        0,
+        bind(advectVelPipe, [
+          { binding: 0, resource: { buffer: frameUniformBuf } },
+          { binding: 1, resource: sampler },
+          { binding: 2, resource: velA.createView() },
+          { binding: 3, resource: velB.createView() },
+        ])
+      );
+      pass.dispatchWorkgroups(wgX, wgY);
+      [velA, velB] = [velB, velA];
+
+      // Advect & diffuse watercolor pigment
+      pass.setPipeline(advectDyePipe);
+      pass.setBindGroup(
+        0,
+        bind(advectDyePipe, [
+          { binding: 0, resource: { buffer: frameUniformBuf } },
+          { binding: 1, resource: sampler },
+          { binding: 2, resource: velA.createView() },
+          { binding: 3, resource: dyeA.createView() },
+          { binding: 4, resource: dyeB.createView() },
+        ])
+      );
+      pass.dispatchWorkgroups(wgX, wgY);
+      [dyeA, dyeB] = [dyeB, dyeA];
+
+      pass.end();
+      gpuDevice.queue.submit([encoder.finish()]);
+    },
+
+    render() {
+      if (destroyed) return;
+      frameData[0] = simWidth;
+      frameData[1] = simHeight;
+      frameData[2] = 1 / simWidth;
+      frameData[3] = 1 / simHeight;
+      gpuDevice.queue.writeBuffer(frameUniformBuf, 0, frameData);
+
+      const encoder = gpuDevice.createCommandEncoder();
+      const renderPass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: context.getCurrentTexture().createView(),
+            clearValue: { r: 0, g: 0, b: 0, a: 0 },
+            loadOp: 'clear',
+            storeOp: 'store',
+          },
+        ],
+      });
+      renderPass.setPipeline(displayPipe);
+      renderPass.setBindGroup(
+        0,
+        bind(displayPipe, [
+          { binding: 0, resource: { buffer: frameUniformBuf } },
+          { binding: 1, resource: sampler },
+          { binding: 2, resource: dyeA.createView() },
+          { binding: 3, resource: velA.createView() },
+          { binding: 4, resource: maskTex.createView() },
+        ])
+      );
+      renderPass.draw(3);
+      renderPass.end();
+      gpuDevice.queue.submit([encoder.finish()]);
+    },
+
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      destroyInstanceResources();
+      context.unconfigure?.();
+    },
+  };
 }

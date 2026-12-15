@@ -37,6 +37,7 @@ describe('GrooveJrContentDetailsComponent', () => {
     });
 
     expect(await screen.findByText('Test GrooveJr Title')).toBeTruthy();
+    expect(screen.getByTestId('groovejr-details-title-watercolor-surface')).toBeTruthy();
     expect(await screen.findByText('This is test GrooveJr content.')).toBeTruthy();
   });
 

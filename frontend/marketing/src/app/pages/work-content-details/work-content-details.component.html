@@ -39,7 +39,9 @@
         <h1
           data-testid="work-content-details-title"
           class="font-heading text-4xl md:text-5xl font-bold text-heading-text mb-4">
-          {{ content.title }}
+          <app-watercolor-text
+            testId="work-details-title-watercolor"
+            [text]="content.title" />
         </h1>
       </header>
 

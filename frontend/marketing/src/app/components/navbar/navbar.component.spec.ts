@@ -2,9 +2,10 @@ import { render, screen, fireEvent } from '@testing-library/angular';
 import { NavbarComponent } from './navbar.component';
 
 describe('NavbarComponent', () => {
-  it('should render the brand name', async () => {
+  it('should render the brand name with watercolor surface', async () => {
     await render(NavbarComponent);
     screen.getByText('Nate');
+    screen.getByTestId('navbar-brand-watercolor-surface');
   });
 
   it('should render the navigation links', async () => {

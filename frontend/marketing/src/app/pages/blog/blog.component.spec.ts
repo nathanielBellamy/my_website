@@ -58,6 +58,7 @@ describe('BlogComponent', () => {
 
   it('should call loadMore on init', () => {
     expect(loadMoreMock).toHaveBeenCalled();
+    screen.getByTestId('blog-title-watercolor-surface');
   });
 
   it('should render cards based on store posts', async () => {

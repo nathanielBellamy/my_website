@@ -1,6 +1,7 @@
 import { Component, AfterViewInit, OnDestroy, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PageComponent } from '../../components/page/page.component';
+import { WatercolorTextComponent } from '../../components/watercolor-text/watercolor-text.component';
 import { ScrollFadeInDirective } from '../../directives/scroll-fade-in.directive';
 import { environment } from '../../../environments/environment';
 import init, { MagicSquare } from '../../../../pkg/src_rust.js';
@@ -8,7 +9,7 @@ import init, { MagicSquare } from '../../../../pkg/src_rust.js';
 @Component({
   selector: 'app-old-site',
   standalone: true,
-  imports: [CommonModule, PageComponent, ScrollFadeInDirective],
+  imports: [CommonModule, PageComponent, ScrollFadeInDirective, WatercolorTextComponent],
   templateUrl: './old-site.component.html'
 })
 export class OldSiteComponent implements AfterViewInit, OnDestroy {

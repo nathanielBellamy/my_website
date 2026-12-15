@@ -1,5 +1,6 @@
 import { rasterizeTextMask } from './text-mask';
 import { createWatercolorEngine } from './watercolor-engine';
+import { WatercolorPoolHandle, WatercolorWebGLPool } from './watercolor-pool';
 import {
   FluidBackend,
   GPUCanvasContextLike,
@@ -10,7 +11,7 @@ import {
   WatercolorEngine,
 } from './watercolor-types';
 import { createWebGLEngine } from './webgl-engine';
-import { createWebGPUEngine } from './webgpu-engine';
+import { createWebGPUEngine, resetSharedWebGPURuntime } from './webgpu-engine';
 
 function createStubEngine(backend: FluidBackend): WatercolorEngine {
   return {
@@ -24,6 +25,7 @@ function createStubEngine(backend: FluidBackend): WatercolorEngine {
 
 describe('watercolor fluid engine utilities', () => {
   afterEach(() => {
+    resetSharedWebGPURuntime();
     jest.restoreAllMocks();
   });
 
@@ -130,10 +132,71 @@ describe('watercolor fluid engine utilities', () => {
     expect(fillText).toHaveBeenCalled();
   });
 
-  describe('WebGPU validation and canvas context-lock safety', () => {
+  describe('WatercolorWebGLPool', () => {
+    function createHandle(visible: boolean, active: boolean) {
+      let currentVisible = visible;
+      let currentActive = active;
+      const evict = jest.fn();
+      const handle: WatercolorPoolHandle = {
+        isVisible: () => currentVisible,
+        isActive: () => currentActive,
+        evict,
+      };
+      return {
+        handle,
+        evict,
+        setVisible: (v: boolean) => {
+          currentVisible = v;
+        },
+        setActive: (a: boolean) => {
+          currentActive = a;
+        },
+      };
+    }
+
+    it('evicts the least-recently-used off-screen idle handle first when over capacity', () => {
+      const pool = new WatercolorWebGLPool();
+      pool.setMaxActive(2);
+
+      const navbar = createHandle(true, false);
+      const offscreenOld = createHandle(false, false);
+      const onscreenNew = createHandle(true, false);
+
+      pool.register(navbar.handle);
+      pool.register(offscreenOld.handle);
+      pool.register(onscreenNew.handle);
+
+      expect(offscreenOld.evict).toHaveBeenCalledTimes(1);
+      expect(navbar.evict).not.toHaveBeenCalled();
+      expect(onscreenNew.evict).not.toHaveBeenCalled();
+      expect(pool.size()).toBe(2);
+    });
+
+    it('respects LRU touch order when choosing between equal eviction candidates', () => {
+      const pool = new WatercolorWebGLPool();
+      pool.setMaxActive(2);
+
+      const first = createHandle(false, false);
+      const second = createHandle(false, false);
+      const third = createHandle(true, false);
+
+      pool.register(first.handle);
+      pool.register(second.handle);
+      // Touching first makes second the least-recently-used candidate.
+      pool.touch(first.handle);
+      pool.register(third.handle);
+
+      expect(second.evict).toHaveBeenCalledTimes(1);
+      expect(first.evict).not.toHaveBeenCalled();
+      expect(pool.size()).toBe(2);
+    });
+  });
+
+  describe('WebGPU validation, shared device reuse, and canvas context-lock safety', () => {
     const originalGpuDescriptor = Object.getOwnPropertyDescriptor(navigator, 'gpu');
 
     afterEach(() => {
+      resetSharedWebGPURuntime();
       if (originalGpuDescriptor) {
         Object.defineProperty(navigator, 'gpu', originalGpuDescriptor);
       } else {
@@ -169,10 +232,12 @@ describe('watercolor fluid engine utilities', () => {
         destroy: jest.fn(),
       };
 
+      const adapter = {
+        requestDevice: jest.fn().mockResolvedValue(device),
+      };
+
       const gpu: GPULike = {
-        requestAdapter: jest.fn().mockResolvedValue({
-          requestDevice: jest.fn().mockResolvedValue(device),
-        }),
+        requestAdapter: jest.fn().mockResolvedValue(adapter),
         getPreferredCanvasFormat: jest.fn().mockReturnValue('bgra8unorm'),
       };
 
@@ -182,7 +247,7 @@ describe('watercolor fluid engine utilities', () => {
         value: gpu,
       });
 
-      return { device, shaderSources };
+      return { gpu, adapter, device, shaderSources };
     }
 
     it('does not lock the canvas to webgpu when pipeline validation fails, allowing WebGL fallback', async () => {
@@ -220,8 +285,8 @@ describe('watercolor fluid engine utilities', () => {
       expect(lockedContextType).toBe('webgl2');
     });
 
-    it('configures the webgpu canvas only after validation passes and emits WGSL without reserved keywords', async () => {
-      const { device, shaderSources } = installMockWebGPU(null);
+    it('shares one GPUDevice and compiled pipelines across canvases without destroying the device on instance teardown', async () => {
+      const { gpu, adapter, device, shaderSources } = installMockWebGPU(null);
       const callOrder: string[] = [];
 
       (device.popErrorScope as jest.Mock).mockImplementation(async () => {
@@ -229,31 +294,48 @@ describe('watercolor fluid engine utilities', () => {
         return null;
       });
 
-      const gpuContext: GPUCanvasContextLike = {
-        configure: jest.fn(() => {
-          callOrder.push('configure');
-        }),
-        getCurrentTexture: jest.fn(() => ({ createView: jest.fn(() => ({})), destroy: jest.fn() })),
+      const makeCanvasWithContext = () => {
+        const gpuContext: GPUCanvasContextLike = {
+          configure: jest.fn(() => {
+            callOrder.push('configure');
+          }),
+          unconfigure: jest.fn(),
+          getCurrentTexture: jest.fn(() => ({ createView: jest.fn(() => ({})), destroy: jest.fn() })),
+        };
+        const canvas = document.createElement('canvas');
+        jest.spyOn(canvas, 'getContext').mockImplementation(((type: string) => {
+          callOrder.push(`getContext:${type}`);
+          return type === 'webgpu' ? gpuContext : null;
+        }) as unknown as typeof canvas.getContext);
+        return { canvas, gpuContext };
       };
 
-      const canvas = document.createElement('canvas');
-      jest.spyOn(canvas, 'getContext').mockImplementation(((type: string) => {
-        callOrder.push(`getContext:${type}`);
-        return type === 'webgpu' ? gpuContext : null;
-      }) as unknown as typeof canvas.getContext);
+      const first = makeCanvasWithContext();
+      const second = makeCanvasWithContext();
 
-      const engine = await createWebGPUEngine(canvas, 256, 64);
+      const engine1 = await createWebGPUEngine(first.canvas, 256, 64);
+      const engine2 = await createWebGPUEngine(second.canvas, 256, 64);
 
-      expect(engine).not.toBeNull();
-      expect(engine!.backend).toBe(FluidBackend.WebGPU);
-      expect(callOrder).toEqual(['popErrorScope', 'getContext:webgpu', 'configure']);
+      expect(engine1).not.toBeNull();
+      expect(engine2).not.toBeNull();
+      expect(engine1!.backend).toBe(FluidBackend.WebGPU);
+      expect(engine2!.backend).toBe(FluidBackend.WebGPU);
+      expect(callOrder.slice(0, 3)).toEqual(['popErrorScope', 'getContext:webgpu', 'configure']);
+      expect(gpu.requestAdapter).toHaveBeenCalledTimes(1);
+      expect(adapter.requestDevice).toHaveBeenCalledTimes(1);
       expect(shaderSources.length).toBe(11);
       for (const wgsl of shaderSources) {
         expect(wgsl).not.toMatch(/\bmeta\b/);
       }
 
-      engine!.destroy();
-      expect(device.destroy).toHaveBeenCalledTimes(1);
+      // Destroying one heading releases its canvas context and textures while keeping the shared device alive.
+      engine1!.destroy();
+      expect(first.gpuContext.unconfigure).toHaveBeenCalledTimes(1);
+      expect(device.destroy).not.toHaveBeenCalled();
+
+      engine2!.destroy();
+      expect(second.gpuContext.unconfigure).toHaveBeenCalledTimes(1);
+      expect(device.destroy).not.toHaveBeenCalled();
     });
 
     it('does not attempt webgl1 context acquisition after webgl2 locks the canvas without float FBO extensions', () => {

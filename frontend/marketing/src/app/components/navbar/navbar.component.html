@@ -6,7 +6,9 @@
     (click)="isOpen.set(false)"
     aria-label="Nate Schieber home">
     <app-brand-logo data-testid="navbar-brand-logo" />
-    <span>Nate</span>
+    <app-watercolor-text
+      text="Nate"
+      testId="navbar-brand-watercolor" />
   </a>
   <div class="links">
     @for (link of links; track link.id) {

@@ -37,6 +37,7 @@ describe('WorkContentDetailsComponent', () => {
     });
 
     expect(await screen.findByText('Test Work Title')).toBeTruthy();
+    expect(screen.getByTestId('work-details-title-watercolor-surface')).toBeTruthy();
     expect(await screen.findByText('This is test work content.')).toBeTruthy();
   });
 

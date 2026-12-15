@@ -1,10 +1,11 @@
 import { Component, OnDestroy, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { WatercolorTextComponent } from '../../components/watercolor-text/watercolor-text.component';
 import { instruments, mediaPath } from './instruments';
 
 @Component({
   selector: 'app-gofpsynth',
-  imports: [RouterLink],
+  imports: [RouterLink, WatercolorTextComponent],
   templateUrl: './gofpsynth.component.html',
   styleUrl: './gofpsynth.component.css',
 })

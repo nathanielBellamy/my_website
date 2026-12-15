@@ -10,9 +10,9 @@
 }
 
 .watercolor-text {
-  display: inline-block;
+  display: block;
   max-width: 100%;
-  color: var(--color-heading-text);
+  color: inherit;
   transition: color 240ms ease;
 }
 

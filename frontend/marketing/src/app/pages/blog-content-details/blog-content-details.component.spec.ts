@@ -42,6 +42,7 @@ describe('BlogContentDetailsComponent', () => {
     });
 
     expect(await screen.findByText('Test Post')).toBeTruthy();
+    expect(screen.getByTestId('blog-details-title-watercolor-surface')).toBeTruthy();
     expect(await screen.findByText('This is a test post content.')).toBeTruthy();
     expect(await screen.findByText('#test')).toBeTruthy();
     expect(await screen.findByText('#angular')).toBeTruthy();

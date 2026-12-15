@@ -133,6 +133,7 @@ export interface GPUCommandEncoderLike {
 
 export interface GPUDeviceLike {
   readonly queue: GPUQueueLike;
+  readonly lost?: Promise<unknown>;
   pushErrorScope(filter: 'validation' | 'out-of-memory' | 'internal'): void;
   popErrorScope(): Promise<{ message: string } | null>;
   createShaderModule(descriptor: { code: string }): GPUShaderModuleLike;
@@ -157,6 +158,7 @@ export interface GPUDeviceLike {
 
 export interface GPUCanvasContextLike {
   configure(config: { device: GPUDeviceLike; format: string; alphaMode: string }): void;
+  unconfigure?(): void;
   getCurrentTexture(): GPUTextureLike;
 }
 

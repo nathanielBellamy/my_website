@@ -6,12 +6,19 @@ import { Title, Meta } from '@angular/platform-browser';
 import { WorkService } from '../../services/work.service';
 import { WorkContent } from '../../models/work.model';
 import { ScrollFadeInDirective } from '../../directives/scroll-fade-in.directive';
+import { WatercolorTextComponent } from '../../components/watercolor-text/watercolor-text.component';
 import { decodeId } from '../../utils/id-encoder';
 
 @Component({
   selector: 'app-work-content-details',
   standalone: true,
-  imports: [CommonModule, MarkdownComponent, RouterLink, ScrollFadeInDirective],
+  imports: [
+    CommonModule,
+    MarkdownComponent,
+    RouterLink,
+    ScrollFadeInDirective,
+    WatercolorTextComponent,
+  ],
   templateUrl: './work-content-details.component.html',
 })
 export class WorkContentDetailsComponent implements OnInit {
